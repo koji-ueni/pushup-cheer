@@ -1,0 +1,857 @@
+import {
+  Camera,
+  CalendarDays,
+  Dumbbell,
+  HelpCircle,
+  SlidersHorizontal,
+  Volume2,
+  VolumeX,
+  createElement,
+} from 'lucide';
+import { PushupFaceTracker } from './detector.js';
+import {
+  computeStats,
+  deleteWorkoutRecord,
+  formatDateKey,
+  getAllWorkouts,
+  saveWorkoutRecord,
+} from './db.js';
+import { getCheerMessage, sound } from './sound.js';
+
+// ---------- State ----------
+const state = {
+  mode: 'idle', // 'idle' | 'camera' | 'demo'
+  target: 10,
+  count: 0,
+  downRatio: 1.3,
+  stream: null,
+  rafId: null,
+  goalReachedInSet: false,
+  demoAnim: null, // { startTime, duration }
+  records: [],
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  selectedDate: formatDateKey(new Date()),
+  activePhotoRecordId: null,
+};
+
+// ---------- DOM ----------
+const el = {
+  // Header
+  soundToggleBtn: document.getElementById('sound-toggle-btn'),
+  soundIconSlot: document.getElementById('sound-icon-slot'),
+  settingsToggleBtn: document.getElementById('settings-toggle-btn'),
+  settingsIconSlot: document.getElementById('settings-icon-slot'),
+  settingsPanel: document.getElementById('settings-panel'),
+  sensitivitySlider: document.getElementById('sensitivity-slider'),
+  sensitivityValue: document.getElementById('sensitivity-value'),
+  depthThresholdLine: document.getElementById('depth-threshold-line'),
+
+  // Views & Nav
+  viewWorkout: document.getElementById('view-workout'),
+  viewCalendar: document.getElementById('view-calendar'),
+  viewHelp: document.getElementById('view-help'),
+  navWorkout: document.getElementById('nav-workout'),
+  navCalendar: document.getElementById('nav-calendar'),
+  navHelp: document.getElementById('nav-help'),
+  navWorkoutIcon: document.getElementById('nav-workout-icon'),
+  navCalendarIcon: document.getElementById('nav-calendar-icon'),
+  navHelpIcon: document.getElementById('nav-help-icon'),
+
+  // Camera & HUD
+  video: document.getElementById('camera-video'),
+  canvas: document.getElementById('overlay-canvas'),
+  flashOverlay: document.getElementById('flash-overlay'),
+  idleOverlay: document.getElementById('camera-idle-overlay'),
+  cameraBtnIcon: document.getElementById('camera-btn-icon'),
+  startCameraBtn: document.getElementById('start-camera-btn'),
+  startDemoBtn: document.getElementById('start-demo-btn'),
+  hudTop: document.getElementById('hud-top'),
+  poseStatusPill: document.getElementById('pose-status-pill'),
+  poseStatusText: document.getElementById('pose-status-text'),
+  recalibrateBtn: document.getElementById('recalibrate-btn'),
+  cheerBubble: document.getElementById('cheer-bubble'),
+  cheerText: document.getElementById('cheer-text'),
+  depthMeterWrap: document.getElementById('depth-meter-wrap'),
+  depthMeterFill: document.getElementById('depth-meter-fill'),
+  depthRatioText: document.getElementById('depth-ratio-text'),
+  hudBottom: document.getElementById('hud-bottom'),
+  repCount: document.getElementById('rep-count'),
+  repTargetDisplay: document.getElementById('rep-target-display'),
+  repProgressFill: document.getElementById('rep-progress-fill'),
+  activeControls: document.getElementById('active-controls'),
+  demoRepBtn: document.getElementById('demo-rep-btn'),
+  manualCaptureBtn: document.getElementById('manual-capture-btn'),
+  stopCameraBtn: document.getElementById('stop-camera-btn'),
+
+  // Target Controls
+  targetMinusBtn: document.getElementById('target-minus-btn'),
+  targetPlusBtn: document.getElementById('target-plus-btn'),
+  targetInput: document.getElementById('target-input'),
+  presetChips: document.querySelectorAll('.chip[data-target]'),
+
+  // Today Strip
+  todayTotalReps: document.getElementById('today-total-reps'),
+  streakDays: document.getElementById('streak-days'),
+  monthTotalReps: document.getElementById('month-total-reps'),
+
+  // Calendar
+  calMonthReps: document.getElementById('cal-month-reps'),
+  calMonthDays: document.getElementById('cal-month-days'),
+  calStreak: document.getElementById('cal-streak'),
+  calPrevBtn: document.getElementById('cal-prev-btn'),
+  calNextBtn: document.getElementById('cal-next-btn'),
+  calTodayBtn: document.getElementById('cal-today-btn'),
+  calMonthLabel: document.getElementById('cal-month-label'),
+  calendarGrid: document.getElementById('calendar-grid'),
+  selectedDateLabel: document.getElementById('selected-date-label'),
+  selectedDateTotal: document.getElementById('selected-date-total'),
+  dayRecordsList: document.getElementById('day-records-list'),
+
+  // Achievement Modal
+  achieveModal: document.getElementById('achievement-modal'),
+  achieveTitle: document.getElementById('achieve-title'),
+  achieveSubtitle: document.getElementById('achieve-subtitle'),
+  capturedPhotoImg: document.getElementById('captured-photo-img'),
+  achieveSaveCalendarBtn: document.getElementById('achieve-save-calendar-btn'),
+  achieveDownloadLink: document.getElementById('achieve-download-link'),
+  achieveContinueBtn: document.getElementById('achieve-continue-btn'),
+
+  // Photo Lightbox Modal
+  photoModal: document.getElementById('photo-modal'),
+  photoModalClose: document.getElementById('photo-modal-close'),
+  photoModalImg: document.getElementById('photo-modal-img'),
+  photoModalReps: document.getElementById('photo-modal-reps'),
+  photoModalTime: document.getElementById('photo-modal-time'),
+  photoModalDownload: document.getElementById('photo-modal-download'),
+  photoModalDelete: document.getElementById('photo-modal-delete'),
+};
+
+const ctx = el.canvas.getContext('2d');
+
+// ---------- Icons ----------
+function renderIcon(slot, iconDef, size = 19) {
+  slot.innerHTML = '';
+  const svg = createElement(iconDef);
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('stroke-width', '2.2');
+  slot.appendChild(svg);
+}
+
+function initIcons() {
+  renderIcon(el.soundIconSlot, sound.enabled ? Volume2 : VolumeX, 19);
+  renderIcon(el.settingsIconSlot, SlidersHorizontal, 19);
+  renderIcon(el.cameraBtnIcon, Camera, 19);
+  renderIcon(el.navWorkoutIcon, Dumbbell, 20);
+  renderIcon(el.navCalendarIcon, CalendarDays, 20);
+  renderIcon(el.navHelpIcon, HelpCircle, 20);
+}
+
+// ---------- Tracker ----------
+const tracker = new PushupFaceTracker({
+  downRatio: state.downRatio,
+  onDown: () => {
+    sound.playDownBeep();
+    showCheer('いい深さ！そのまま押し上げろ！');
+  },
+  onRep: () => {
+    handleRepIncrement();
+  },
+  onStateChange: ({ phase, ratio, hasFace }) => {
+    updateLiveStatus(phase, ratio, hasFace);
+  },
+});
+
+function handleRepIncrement() {
+  state.count += 1;
+  updateCounterUI(true);
+
+  const msg = getCheerMessage(state.count, state.target);
+  showCheer(msg);
+
+  if (state.count === state.target && !state.goalReachedInSet) {
+    state.goalReachedInSet = true;
+    sound.playShutter();
+    setTimeout(() => sound.playFanfare(), 160);
+    sound.speak(`${state.count}回！目標達成！最高の頑張りだ！`);
+    captureAndSaveAchievement(msg);
+  } else {
+    sound.playRepCount();
+    sound.speak(`${state.count}回！${msg}`);
+  }
+}
+
+function showCheer(text) {
+  el.cheerText.textContent = text;
+  el.cheerBubble.classList.remove('hidden');
+  el.cheerBubble.classList.remove('pop');
+  void el.cheerBubble.offsetWidth;
+  el.cheerBubble.classList.add('pop');
+}
+
+function updateCounterUI(bump = false) {
+  el.repCount.textContent = String(state.count);
+  el.repTargetDisplay.textContent = String(state.target);
+  const pct = Math.min(100, Math.round((state.count / state.target) * 100));
+  el.repProgressFill.style.width = `${pct}%`;
+
+  if (bump) {
+    el.repCount.classList.remove('bump');
+    void el.repCount.offsetWidth;
+    el.repCount.classList.add('bump');
+    setTimeout(() => el.repCount.classList.remove('bump'), 220);
+  }
+}
+
+function updateLiveStatus(phase, ratio, hasFace) {
+  el.poseStatusPill.classList.remove('ready', 'down');
+  if (!hasFace) {
+    el.poseStatusText.textContent = '顔をカメラに映してください';
+  } else if (phase === 'CALIBRATING') {
+    el.poseStatusText.textContent = '基準位置を測定中…（腕を伸ばしてキープ）';
+  } else if (phase === 'DOWN') {
+    el.poseStatusPill.classList.add('down');
+    el.poseStatusText.textContent = 'DOWN検知！押し上げよう！';
+  } else {
+    el.poseStatusPill.classList.add('ready');
+    el.poseStatusText.textContent = '計測中（下がるとカウント）';
+  }
+
+  // Update depth meter (map ratio 1.0 -> 0%, downRatio * 1.15 -> 100%)
+  const maxRatio = state.downRatio + 0.25;
+  const pct = Math.max(0, Math.min(100, ((ratio - 0.95) / (maxRatio - 0.95)) * 100));
+  const thresholdPct = Math.max(
+    10,
+    Math.min(90, ((state.downRatio - 0.95) / (maxRatio - 0.95)) * 100)
+  );
+  el.depthThresholdLine.style.bottom = `${thresholdPct}%`;
+  el.depthMeterFill.style.height = `${pct}%`;
+  el.depthMeterFill.classList.toggle('reached', ratio >= state.downRatio);
+  el.depthRatioText.textContent = `${ratio.toFixed(2)}x`;
+}
+
+// ---------- Camera & Demo Loop ----------
+async function startCameraMode() {
+  try {
+    el.startCameraBtn.disabled = true;
+    el.startCameraBtn.textContent = 'カメラ＆顔認識を準備中…';
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'user',
+        width: { ideal: 720 },
+        height: { ideal: 960 },
+      },
+      audio: false,
+    });
+
+    state.stream = stream;
+    el.video.srcObject = stream;
+    await el.video.play();
+
+    await tracker.init();
+
+    enterActiveMode('camera');
+    loopCamera();
+  } catch (err) {
+    console.error('Camera start failed:', err);
+    alert(
+      'カメラを起動できませんでした。カメラの許可を確認するか、「カメラなしで動作デモを試す」をお使いください。'
+    );
+  } finally {
+    el.startCameraBtn.disabled = false;
+    el.startCameraBtn.innerHTML = '';
+    const iconSpan = document.createElement('span');
+    renderIcon(iconSpan, Camera, 19);
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = 'カメラを起動して開始';
+    el.startCameraBtn.append(iconSpan, labelSpan);
+  }
+}
+
+function startDemoMode() {
+  enterActiveMode('demo');
+  loopDemo();
+}
+
+function enterActiveMode(mode) {
+  state.mode = mode;
+  state.count = 0;
+  state.goalReachedInSet = false;
+  tracker.resetSession();
+  updateCounterUI(false);
+
+  el.idleOverlay.classList.add('hidden');
+  el.hudTop.classList.remove('hidden');
+  el.hudBottom.classList.remove('hidden');
+  el.depthMeterWrap.classList.remove('hidden');
+  el.activeControls.classList.remove('hidden');
+  el.demoRepBtn.classList.toggle('hidden', mode !== 'demo');
+
+  showCheer(
+    mode === 'demo'
+      ? 'DEMO起動！+1 REP でテスト！'
+      : 'READY! 腕立て伏せスタート！'
+  );
+}
+
+function stopActiveMode() {
+  if (state.rafId) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+  if (state.stream) {
+    state.stream.getTracks().forEach((t) => t.stop());
+    state.stream = null;
+  }
+  el.video.srcObject = null;
+  ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+
+  state.mode = 'idle';
+  state.demoAnim = null;
+
+  el.idleOverlay.classList.remove('hidden');
+  el.hudTop.classList.add('hidden');
+  el.hudBottom.classList.add('hidden');
+  el.depthMeterWrap.classList.add('hidden');
+  el.cheerBubble.classList.add('hidden');
+  el.activeControls.classList.add('hidden');
+}
+
+function syncCanvasSize(width, height) {
+  if (el.canvas.width !== width || el.canvas.height !== height) {
+    el.canvas.width = width;
+    el.canvas.height = height;
+  }
+}
+
+function drawFaceFrame(box, canvasW, canvasH, mirrorX) {
+  const x = mirrorX ? canvasW - box.x - box.width : box.x;
+  const y = box.y;
+  const w = box.width;
+  const h = box.height;
+
+  const isDown = tracker.phase === 'DOWN';
+  const color = isDown ? '#22c55e' : '#f97316';
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+
+  // Corner brackets for clean athletic HUD look
+  const corner = Math.min(28, w * 0.22, h * 0.22);
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(x, y + corner);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + corner, y);
+  // Top-right
+  ctx.moveTo(x + w - corner, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + corner);
+  // Bottom-right
+  ctx.moveTo(x + w, y + h - corner);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w - corner, y + h);
+  // Bottom-left
+  ctx.moveTo(x + corner, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + h - corner);
+  ctx.stroke();
+
+  // Subtle fill
+  ctx.fillStyle = isDown ? 'rgba(34, 197, 94, 0.12)' : 'rgba(249, 115, 22, 0.08)';
+  ctx.fillRect(x, y, w, h);
+
+  // Label above face box
+  const label = isDown
+    ? `DOWN ${tracker.ratio.toFixed(2)}x`
+    : tracker.phase === 'CALIBRATING'
+      ? '基準測定中...'
+      : `FACE ${tracker.ratio.toFixed(2)}x`;
+  ctx.font = '700 14px Outfit, sans-serif';
+  const textW = ctx.measureText(label).width;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x, Math.max(8, y - 28), textW + 16, 22, 6);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, x + 8, Math.max(24, y - 12));
+  ctx.restore();
+}
+
+function loopCamera() {
+  if (state.mode !== 'camera') return;
+  if (el.video.videoWidth > 0 && el.video.videoHeight > 0) {
+    syncCanvasSize(el.video.videoWidth, el.video.videoHeight);
+    ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+
+    const box = tracker.detectVideoFrame(el.video, performance.now());
+    if (box) {
+      drawFaceFrame(box, el.canvas.width, el.canvas.height, true);
+    }
+  }
+  state.rafId = requestAnimationFrame(loopCamera);
+}
+
+function loopDemo() {
+  if (state.mode !== 'demo') return;
+  const w = 480;
+  const h = 640;
+  syncCanvasSize(w, h);
+
+  // Draw stylized gym mat / floor-view background
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#27272a');
+  grad.addColorStop(1, '#18181b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Compute simulated face scale
+  let scale = 1.0;
+  if (state.demoAnim) {
+    const elapsed = performance.now() - state.demoAnim.startTime;
+    const t = Math.min(1, elapsed / state.demoAnim.duration);
+    // Smooth sin curve: 1.0 -> 1.48 -> 1.0
+    scale = 1.0 + Math.sin(t * Math.PI) * 0.48;
+    if (t >= 1) {
+      state.demoAnim = null;
+    }
+  } else {
+    // Gentle breathing micro-motion
+    scale = 1.0 + Math.sin(performance.now() * 0.003) * 0.02;
+  }
+
+  const baseW = 150;
+  const baseH = 185;
+  const fw = baseW * scale;
+  const fh = baseH * scale;
+  const fx = (w - fw) / 2;
+  const fy = (h - fh) / 2 - 20;
+
+  // Draw stylized pushing face illustration
+  ctx.save();
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, fy + fh / 2, fw * 0.44, fh * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sweat drop when down
+  if (scale > 1.2) {
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(w / 2 + fw * 0.3, fy + fh * 0.28, 7 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Eyes
+  ctx.fillStyle = '#18181b';
+  const eyeY = fy + fh * 0.44;
+  ctx.beginPath();
+  ctx.arc(w / 2 - fw * 0.16, eyeY, 6 * scale, 0, Math.PI * 2);
+  ctx.arc(w / 2 + fw * 0.16, eyeY, 6 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Determined mouth
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  if (scale > 1.25) {
+    ctx.arc(w / 2, fy + fh * 0.68, 14 * scale, 0, Math.PI, true);
+  } else {
+    ctx.arc(w / 2, fy + fh * 0.64, 16 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  const box = tracker.processBox({ x: fx, y: fy, width: fw, height: fh });
+  if (box) {
+    drawFaceFrame(box, w, h, false);
+  }
+
+  state.rafId = requestAnimationFrame(loopDemo);
+}
+
+// ---------- Photo Capture & Save ----------
+function capturePhotoWithStamp(reps, target) {
+  const cap = document.createElement('canvas');
+  const w = 720;
+  const h = 540;
+  cap.width = w;
+  cap.height = h;
+  const c = cap.getContext('2d');
+
+  if (state.mode === 'camera' && el.video.videoWidth > 0) {
+    // Center-crop video to 4:3 and mirror horizontally
+    const vw = el.video.videoWidth;
+    const vh = el.video.videoHeight;
+    const targetAspect = w / h;
+    const videoAspect = vw / vh;
+    let sx = 0,
+      sy = 0,
+      sw = vw,
+      sh = vh;
+    if (videoAspect > targetAspect) {
+      sw = vh * targetAspect;
+      sx = (vw - sw) / 2;
+    } else {
+      sh = vw / targetAspect;
+      sy = (vh - sh) / 2;
+    }
+    c.save();
+    c.translate(w, 0);
+    c.scale(-1, 1);
+    c.drawImage(el.video, sx, sy, sw, sh, 0, 0, w, h);
+    c.restore();
+  } else {
+    // Capture demo canvas
+    c.drawImage(el.canvas, 0, 0, w, h);
+  }
+
+  // Bottom gradient stamp
+  const grad = c.createLinearGradient(0, h - 130, 0, h);
+  grad.addColorStop(0, 'rgba(24, 24, 27, 0)');
+  grad.addColorStop(1, 'rgba(24, 24, 27, 0.88)');
+  c.fillStyle = grad;
+  c.fillRect(0, h - 130, w, 130);
+
+  // Stamp text
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(
+    now.getDate()
+  ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
+    now.getMinutes()
+  ).padStart(2, '0')}`;
+
+  c.fillStyle = '#ea580c';
+  c.beginPath();
+  c.roundRect(24, h - 102, 162, 30, 15);
+  c.fill();
+
+  c.fillStyle = '#ffffff';
+  c.font = '800 15px Outfit, sans-serif';
+  c.fillText('PUSH-UP CHEER', 38, h - 82);
+
+  c.font = '900 40px Outfit, sans-serif';
+  c.fillText(`${reps} REPS`, 24, h - 30);
+
+  c.font = '600 18px "Noto Sans JP", sans-serif';
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.textAlign = 'right';
+  c.fillText(`目標 ${target}回 達成`, w - 24, h - 54);
+  c.font = '500 15px Outfit, sans-serif';
+  c.fillText(dateStr, w - 24, h - 28);
+
+  return cap.toDataURL('image/jpeg', 0.88);
+}
+
+async function captureAndSaveAchievement(cheerNote = '目標達成！') {
+  // Flash effect
+  el.flashOverlay.classList.add('flash');
+  setTimeout(() => el.flashOverlay.classList.remove('flash'), 120);
+
+  const reps = Math.max(1, state.count);
+  const photoDataUrl = capturePhotoWithStamp(reps, state.target);
+
+  await saveWorkoutRecord({
+    reps,
+    target: state.target,
+    photoDataUrl,
+    cheerNote,
+  });
+
+  await refreshRecordsAndUI();
+
+  // Show achievement modal
+  el.achieveTitle.textContent =
+    reps >= state.target ? '目標達成おめでとう！' : `${reps}回の記録を保存しました！`;
+  el.achieveSubtitle.textContent = `${reps}回の腕立て伏せをやり切りました`;
+  el.capturedPhotoImg.src = photoDataUrl;
+  el.achieveDownloadLink.href = photoDataUrl;
+  el.achieveDownloadLink.download = `pushup-${formatDateKey()}-${reps}reps.jpg`;
+  el.achieveModal.classList.remove('hidden');
+}
+
+// ---------- Calendar & History ----------
+async function refreshRecordsAndUI() {
+  state.records = await getAllWorkouts();
+  const stats = computeStats(state.records, state.calYear, state.calMonth);
+
+  // Today strip
+  el.todayTotalReps.innerHTML = `${stats.todayReps}<small>回</small>`;
+  el.streakDays.innerHTML = `${stats.streak}<small>日</small>`;
+  el.monthTotalReps.innerHTML = `${stats.monthReps}<small>回</small>`;
+
+  // Calendar summary
+  el.calMonthReps.textContent = String(stats.monthReps);
+  el.calMonthDays.innerHTML = `${stats.monthDaysCount}<small>日</small>`;
+  el.calStreak.innerHTML = `${stats.streak}<small>日</small>`;
+
+  renderCalendar(stats.byDate);
+  renderDayRecords(stats.byDate);
+}
+
+function renderCalendar(byDate) {
+  const year = state.calYear;
+  const month = state.calMonth;
+  el.calMonthLabel.textContent = `${year}年 ${month + 1}月`;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayKey = formatDateKey(new Date());
+
+  el.calendarGrid.innerHTML = '';
+
+  for (let i = 0; i < firstDay; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'cal-cell empty';
+    el.calendarGrid.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayRecords = byDate.get(dateKey) || [];
+    const totalReps = dayRecords.reduce((sum, r) => sum + r.reps, 0);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cal-cell';
+    if (dateKey === todayKey) btn.classList.add('today');
+    if (dateKey === state.selectedDate) btn.classList.add('selected');
+    if (totalReps > 0) btn.classList.add('has-record');
+
+    const num = document.createElement('span');
+    num.className = 'cal-day-num';
+    num.textContent = String(d);
+    btn.appendChild(num);
+
+    if (totalReps > 0) {
+      const pill = document.createElement('span');
+      pill.className = 'cal-rep-pill';
+      pill.textContent = `${totalReps}`;
+      btn.appendChild(pill);
+    }
+
+    btn.addEventListener('click', () => {
+      state.selectedDate = dateKey;
+      renderCalendar(byDate);
+      renderDayRecords(byDate);
+    });
+
+    el.calendarGrid.appendChild(btn);
+  }
+}
+
+function renderDayRecords(byDate) {
+  const records = byDate.get(state.selectedDate) || [];
+  const totalReps = records.reduce((sum, r) => sum + r.reps, 0);
+
+  const [y, m, d] = state.selectedDate.split('-');
+  el.selectedDateLabel.textContent =
+    state.selectedDate === formatDateKey(new Date())
+      ? `今日（${Number(m)}/${Number(d)}）の記録`
+      : `${y}年${Number(m)}月${Number(d)}日の記録`;
+  el.selectedDateTotal.textContent = `合計 ${totalReps}回`;
+
+  el.dayRecordsList.innerHTML = '';
+
+  if (records.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-records';
+    empty.textContent = 'この日の記録はまだありません。腕立て伏せを達成すると写真付きで残ります。';
+    el.dayRecordsList.appendChild(empty);
+    return;
+  }
+
+  for (const rec of records) {
+    const item = document.createElement('div');
+    item.className = 'record-item';
+
+    const img = document.createElement('img');
+    img.className = 'record-thumb';
+    img.src = rec.photoDataUrl;
+    img.alt = `${rec.reps}回達成時の写真`;
+
+    const info = document.createElement('div');
+    info.className = 'record-info';
+
+    const t = new Date(rec.timestamp);
+    const timeStr = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(
+      2,
+      '0'
+    )}`;
+
+    info.innerHTML = `
+      <div class="record-reps">${rec.reps}回 <small style="font-size:12px;color:#71717a;">/ 目標${rec.target}回</small></div>
+      <div class="record-meta">${timeStr} 達成</div>
+      ${rec.cheerNote ? `<div class="record-note">${rec.cheerNote}</div>` : ''}
+    `;
+
+    item.append(img, info);
+    item.addEventListener('click', () => openPhotoModal(rec));
+    el.dayRecordsList.appendChild(item);
+  }
+}
+
+function openPhotoModal(rec) {
+  state.activePhotoRecordId = rec.id;
+  el.photoModalImg.src = rec.photoDataUrl;
+  el.photoModalReps.textContent = `${rec.reps}回達成（目標 ${rec.target}回）`;
+  const t = new Date(rec.timestamp);
+  el.photoModalTime.textContent = `${rec.date.replaceAll('-', '/')} ${String(
+    t.getHours()
+  ).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  el.photoModalDownload.href = rec.photoDataUrl;
+  el.photoModalDownload.download = `pushup-${rec.date}-${rec.reps}reps.jpg`;
+  el.photoModal.classList.remove('hidden');
+}
+
+// ---------- Navigation & Target ----------
+function switchView(viewName) {
+  el.viewWorkout.classList.toggle('active', viewName === 'workout');
+  el.viewCalendar.classList.toggle('active', viewName === 'calendar');
+  el.viewHelp.classList.toggle('active', viewName === 'help');
+
+  el.navWorkout.classList.toggle('active', viewName === 'workout');
+  el.navCalendar.classList.toggle('active', viewName === 'calendar');
+  el.navHelp.classList.toggle('active', viewName === 'help');
+
+  if (viewName === 'calendar') {
+    refreshRecordsAndUI();
+  }
+}
+
+function setTarget(val) {
+  const clamped = Math.max(1, Math.min(200, Number(val) || 10));
+  state.target = clamped;
+  el.targetInput.value = String(clamped);
+  el.presetChips.forEach((chip) => {
+    chip.classList.toggle('active', Number(chip.dataset.target) === clamped);
+  });
+  updateCounterUI(false);
+}
+
+// ---------- Event Listeners ----------
+function bindEvents() {
+  el.navWorkout.addEventListener('click', () => switchView('workout'));
+  el.navCalendar.addEventListener('click', () => switchView('calendar'));
+  el.navHelp.addEventListener('click', () => switchView('help'));
+
+  el.soundToggleBtn.addEventListener('click', () => {
+    sound.enabled = !sound.enabled;
+    el.soundToggleBtn.classList.toggle('muted', !sound.enabled);
+    renderIcon(el.soundIconSlot, sound.enabled ? Volume2 : VolumeX, 19);
+  });
+
+  el.settingsToggleBtn.addEventListener('click', () => {
+    el.settingsPanel.classList.toggle('hidden');
+  });
+
+  el.sensitivitySlider.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    state.downRatio = val;
+    el.sensitivityValue.textContent = `${val.toFixed(2)}x`;
+    tracker.setDownRatio(val);
+  });
+
+  el.startCameraBtn.addEventListener('click', startCameraMode);
+  el.startDemoBtn.addEventListener('click', startDemoMode);
+  el.stopCameraBtn.addEventListener('click', stopActiveMode);
+
+  el.recalibrateBtn.addEventListener('click', () => {
+    tracker.recalibrate();
+    showCheer('基準をリセットしました！腕を伸ばしてキープ');
+  });
+
+  el.demoRepBtn.addEventListener('click', () => {
+    if (state.mode !== 'demo') return;
+    if (tracker.phase === 'CALIBRATING') {
+      // Fast-forward calibration in demo
+      for (let i = 0; i < 12; i++) {
+        tracker.processBox({ x: 165, y: 207, width: 150, height: 185 });
+      }
+    }
+    state.demoAnim = { startTime: performance.now(), duration: 950 };
+  });
+
+  el.manualCaptureBtn.addEventListener('click', () => {
+    sound.playShutter();
+    captureAndSaveAchievement('ナイスチャレンジ！');
+  });
+
+  el.targetMinusBtn.addEventListener('click', () => setTarget(state.target - 1));
+  el.targetPlusBtn.addEventListener('click', () => setTarget(state.target + 1));
+  el.targetInput.addEventListener('change', (e) => setTarget(e.target.value));
+  el.presetChips.forEach((chip) => {
+    chip.addEventListener('click', () => setTarget(Number(chip.dataset.target)));
+  });
+
+  // Calendar navigation
+  el.calPrevBtn.addEventListener('click', () => {
+    state.calMonth -= 1;
+    if (state.calMonth < 0) {
+      state.calMonth = 11;
+      state.calYear -= 1;
+    }
+    refreshRecordsAndUI();
+  });
+
+  el.calNextBtn.addEventListener('click', () => {
+    state.calMonth += 1;
+    if (state.calMonth > 11) {
+      state.calMonth = 0;
+      state.calYear += 1;
+    }
+    refreshRecordsAndUI();
+  });
+
+  el.calTodayBtn.addEventListener('click', () => {
+    const now = new Date();
+    state.calYear = now.getFullYear();
+    state.calMonth = now.getMonth();
+    state.selectedDate = formatDateKey(now);
+    refreshRecordsAndUI();
+  });
+
+  // Achievement Modal
+  el.achieveSaveCalendarBtn.addEventListener('click', () => {
+    el.achieveModal.classList.add('hidden');
+    stopActiveMode();
+    state.selectedDate = formatDateKey(new Date());
+    switchView('calendar');
+  });
+
+  el.achieveContinueBtn.addEventListener('click', () => {
+    el.achieveModal.classList.add('hidden');
+    state.count = 0;
+    state.goalReachedInSet = false;
+    updateCounterUI(false);
+    showCheer('次のセット開始！ファイト！');
+  });
+
+  // Photo Lightbox Modal
+  el.photoModalClose.addEventListener('click', () => {
+    el.photoModal.classList.add('hidden');
+  });
+
+  el.photoModal.addEventListener('click', (e) => {
+    if (e.target === el.photoModal) el.photoModal.classList.add('hidden');
+  });
+
+  el.photoModalDelete.addEventListener('click', async () => {
+    if (!state.activePhotoRecordId) return;
+    await deleteWorkoutRecord(state.activePhotoRecordId);
+    state.activePhotoRecordId = null;
+    el.photoModal.classList.add('hidden');
+    await refreshRecordsAndUI();
+  });
+}
+
+// ---------- Init ----------
+initIcons();
+bindEvents();
+setTarget(10);
+refreshRecordsAndUI();

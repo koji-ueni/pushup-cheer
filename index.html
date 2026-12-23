@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23111111' stroke='%23ffd60a' stroke-width='4'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff3b30' font-family='sans-serif' font-weight='900' font-size='28'%3EPU%3C/text%3E%3C/svg%3E"
+    />
+    <title>PUSH-UP CHEER | 腕立て伏せ応援＆記録アプリ</title>
+    <meta
+      name="description"
+      content="顔枠の大きさ変化で腕立て伏せを自動カウントし、目標達成の瞬間に頑張っている顔を撮影・カレンダーに記録するスタイリッシュ・アメコミ調の筋トレ応援Webアプリ。"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Noto+Sans+JP:wght@500;700;900&family=Outfit:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Header -->
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">PU!</span>
+          <h1 class="brand-title">PUSH-UP CHEER</h1>
+        </div>
+        <div class="header-actions">
+          <button
+            id="sound-toggle-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="音声・効果音のオンオフ"
+            title="音声・効果音"
+          >
+            <span id="sound-icon-slot"></span>
+          </button>
+          <button
+            id="settings-toggle-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="感度設定"
+            title="感度設定"
+          >
+            <span id="settings-icon-slot"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- VIEW 1: WORKOUT -->
+        <section id="view-workout" class="view active" aria-label="腕立て伏せトレーニング">
+          <!-- Camera Stage -->
+          <div class="comic-panel camera-card">
+            <div class="camera-viewport" id="camera-viewport">
+              <video id="camera-video" playsinline autoplay muted></video>
+              <canvas id="overlay-canvas"></canvas>
+              <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+
+              <!-- Clean Idle Overlay (No clutter!) -->
+              <div id="camera-idle-overlay" class="camera-idle-overlay">
+                <div class="halftone-bg" aria-hidden="true"></div>
+                <div class="idle-stage">
+                  <div class="comic-emblem" aria-hidden="true">
+                    <span class="emblem-top">READY?</span>
+                    <span class="emblem-main">PUSH UP!</span>
+                  </div>
+                  <div class="idle-actions">
+                    <button id="start-camera-btn" class="btn btn-primary btn-lg" type="button">
+                      <span id="camera-btn-icon"></span>
+                      <span>カメラ起動</span>
+                    </button>
+                    <button id="start-demo-btn" class="btn btn-yellow" type="button">
+                      DEMO MODE
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live HUD: Top Bar -->
+              <div id="hud-top" class="hud-top hidden">
+                <div class="status-pill" id="pose-status-pill">
+                  <span class="status-dot"></span>
+                  <span id="pose-status-text">READY</span>
+                </div>
+                <button id="recalibrate-btn" class="hud-chip-btn" type="button" title="基準リセット">
+                  RESET
+                </button>
+              </div>
+
+              <!-- Live HUD: Comic Speech Bubble -->
+              <div id="cheer-bubble" class="cheer-bubble hidden" role="status" aria-live="polite">
+                <span id="cheer-text">GO!!</span>
+              </div>
+
+              <!-- Live HUD: Depth Meter -->
+              <div id="depth-meter-wrap" class="depth-meter-wrap hidden" aria-label="深さメーター">
+                <div class="depth-meter-label">DEPTH</div>
+                <div class="depth-meter-track">
+                  <div id="depth-threshold-line" class="depth-threshold-line"></div>
+                  <div id="depth-meter-fill" class="depth-meter-fill"></div>
+                </div>
+                <div id="depth-ratio-text" class="depth-ratio-text">1.00x</div>
+              </div>
+
+              <!-- Live HUD: Bottom Counter -->
+              <div id="hud-bottom" class="hud-bottom hidden">
+                <div class="counter-display">
+                  <span id="rep-count" class="rep-count">0</span>
+                  <span class="rep-divider">/</span>
+                  <span id="rep-target-display" class="rep-target">10</span>
+                  <span class="rep-unit">REPS</span>
+                </div>
+                <div class="progress-bar-track" aria-hidden="true">
+                  <div id="rep-progress-fill" class="progress-bar-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Controls Bar -->
+            <div id="active-controls" class="active-controls hidden">
+              <div class="active-controls-row">
+                <button id="demo-rep-btn" class="btn btn-yellow hidden" type="button">
+                  +1 REP (DEMO)
+                </button>
+                <button id="manual-capture-btn" class="btn btn-cyan" type="button">
+                  SHOT!
+                </button>
+                <button id="stop-camera-btn" class="btn btn-dark" type="button">
+                  STOP
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Goal Selector -->
+          <div class="comic-panel control-panel">
+            <div class="panel-row">
+              <h2 class="panel-title">TARGET</h2>
+              <div class="target-stepper">
+                <button id="target-minus-btn" class="stepper-btn" type="button" aria-label="目標を1減らす">−</button>
+                <input
+                  id="target-input"
+                  class="target-input"
+                  type="number"
+                  min="1"
+                  max="200"
+                  value="10"
+                  aria-label="目標回数"
+                />
+                <button id="target-plus-btn" class="stepper-btn" type="button" aria-label="目標を1増やす">+</button>
+              </div>
+            </div>
+
+            <div class="preset-chips" role="group" aria-label="目標回数のプリセット">
+              <button class="chip" type="button" data-target="5">5</button>
+              <button class="chip active" type="button" data-target="10">10</button>
+              <button class="chip" type="button" data-target="15">15</button>
+              <button class="chip" type="button" data-target="20">20</button>
+              <button class="chip" type="button" data-target="30">30</button>
+            </div>
+          </div>
+
+          <!-- Sensitivity Drawer (Hidden by default) -->
+          <div id="settings-panel" class="comic-panel control-panel settings-panel hidden">
+            <div class="panel-row">
+              <h2 class="panel-title">SENSITIVITY</h2>
+              <span id="sensitivity-value" class="badge-value">1.30x</span>
+            </div>
+            <input
+              id="sensitivity-slider"
+              class="range-slider"
+              type="range"
+              min="1.15"
+              max="1.65"
+              step="0.05"
+              value="1.30"
+              aria-label="下がり検知の感度"
+            />
+            <div class="range-labels">
+              <span>EASY (1.15x)</span>
+              <span>NORMAL (1.30x)</span>
+              <span>DEEP (1.65x)</span>
+            </div>
+          </div>
+
+          <!-- Compact Today Stats Strip -->
+          <div class="comic-panel today-strip">
+            <div class="today-stat">
+              <span class="today-stat-label">TODAY</span>
+              <strong id="today-total-reps" class="today-stat-value">0<small>回</small></strong>
+            </div>
+            <div class="today-stat-divider"></div>
+            <div class="today-stat">
+              <span class="today-stat-label">STREAK</span>
+              <strong id="streak-days" class="today-stat-value">0<small>日</small></strong>
+            </div>
+            <div class="today-stat-divider"></div>
+            <div class="today-stat">
+              <span class="today-stat-label">MONTH</span>
+              <strong id="month-total-reps" class="today-stat-value">0<small>回</small></strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CALENDAR -->
+        <section id="view-calendar" class="view" aria-label="達成カレンダー">
+          <div class="calendar-summary-grid">
+            <div class="comic-panel summary-tile tile-yellow">
+              <span class="summary-label">MONTH REPS</span>
+              <strong id="cal-month-reps" class="summary-num">0</strong>
+            </div>
+            <div class="comic-panel summary-tile tile-cyan">
+              <span class="summary-label">DAYS</span>
+              <strong id="cal-month-days" class="summary-num">0<small>日</small></strong>
+            </div>
+            <div class="comic-panel summary-tile tile-red">
+              <span class="summary-label">STREAK</span>
+              <strong id="cal-streak" class="summary-num">0<small>日</small></strong>
+            </div>
+          </div>
+
+          <div class="comic-panel calendar-card">
+            <div class="calendar-header">
+              <button id="cal-prev-btn" class="icon-btn" type="button" aria-label="前の月">‹</button>
+              <div class="calendar-month-wrap">
+                <h2 id="cal-month-label" class="calendar-month-label">2026年 12月</h2>
+                <button id="cal-today-btn" class="text-btn" type="button">TODAY</button>
+              </div>
+              <button id="cal-next-btn" class="icon-btn" type="button" aria-label="次の月">›</button>
+            </div>
+
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>SUN</span>
+              <span>MON</span>
+              <span>TUE</span>
+              <span>WED</span>
+              <span>THU</span>
+              <span>FRI</span>
+              <span>SAT</span>
+            </div>
+
+            <div id="calendar-grid" class="calendar-grid" role="grid"></div>
+          </div>
+
+          <!-- Selected Day Detail -->
+          <div class="comic-panel day-detail-card">
+            <div class="day-detail-header">
+              <h3 id="selected-date-label" class="day-detail-title">TODAY'S LOG</h3>
+              <span id="selected-date-total" class="day-detail-badge">0 REPS</span>
+            </div>
+            <div id="day-records-list" class="day-records-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: HELP -->
+        <section id="view-help" class="view" aria-label="使い方ヘルプ">
+          <div class="comic-panel help-hero">
+            <span class="help-kicker">HOW TO PLAY</span>
+            <h2 class="help-hero-title">腕立て伏せガイド</h2>
+          </div>
+
+          <article class="comic-panel help-step">
+            <div class="help-step-num">01</div>
+            <div class="help-step-body">
+              <h3>スマホを顔の下に置く</h3>
+              <p>
+                腕立て伏せの姿勢をとり、床に置いたスマホのフロントカメラが自分の顔を映す位置にセットします。
+              </p>
+            </div>
+          </article>
+
+          <article class="comic-panel help-step">
+            <div class="help-step-num">02</div>
+            <div class="help-step-body">
+              <h3>顔枠の大きさ変化で自動カウント</h3>
+              <p>
+                開始直後に腕を伸ばした状態の顔サイズを自動記憶します。体を下げて顔がスマホに近づく（顔枠が大きくなる）と
+                <strong>DOWN</strong> を検知し、押し上げるとカウントが +1 されます。
+              </p>
+            </div>
+          </article>
+
+          <article class="comic-panel help-step">
+            <div class="help-step-num">03</div>
+            <div class="help-step-body">
+              <h3>目標達成の瞬間に自動撮影！</h3>
+              <p>
+                設定した目標回数（TARGET）に到達した瞬間、頑張っている顔を自動でシャッター撮影。回数と日時スタンプ付きでカレンダーに保存されます。
+              </p>
+            </div>
+          </article>
+
+          <article class="comic-panel help-step">
+            <div class="help-step-num">04</div>
+            <div class="help-step-body">
+              <h3>うまく反応しないときは？</h3>
+              <p>
+                右上のスライダーアイコン（感度設定）から判定の深さを調整できます。姿勢を変えたときはカメラ画面右上の
+                <strong>RESET</strong> ボタンで基準距離を再測定してください。
+              </p>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <!-- Bottom Navigation (3 Tabs) -->
+      <nav class="bottom-nav" aria-label="メインナビゲーション">
+        <button id="nav-workout" class="nav-item active" type="button" data-view="workout">
+          <span id="nav-workout-icon" class="nav-icon"></span>
+          <span>TRAIN</span>
+        </button>
+        <button id="nav-calendar" class="nav-item" type="button" data-view="calendar">
+          <span id="nav-calendar-icon" class="nav-icon"></span>
+          <span>CALENDAR</span>
+        </button>
+        <button id="nav-help" class="nav-item" type="button" data-view="help">
+          <span id="nav-help-icon" class="nav-icon"></span>
+          <span>HELP</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Achievement Modal -->
+    <div id="achievement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="achieve-title">
+      <div class="comic-panel modal-card">
+        <div class="achieve-badge">MISSION CLEAR!!</div>
+        <h2 id="achieve-title" class="achieve-title">目標達成！</h2>
+        <p id="achieve-subtitle" class="achieve-subtitle">10 REPS COMPLETED</p>
+
+        <div class="captured-photo-frame">
+          <img id="captured-photo-img" alt="目標達成時に撮影された頑張っている顔" />
+        </div>
+
+        <div class="modal-actions">
+          <button id="achieve-save-calendar-btn" class="btn btn-primary btn-lg" type="button">
+            カレンダーで確認する
+          </button>
+          <div class="modal-actions-sub">
+            <a id="achieve-download-link" class="btn btn-yellow" download="pushup-achievement.jpg">
+              写真保存
+            </a>
+            <button id="achieve-continue-btn" class="btn btn-dark" type="button">
+              もう1セット！
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Photo Lightbox Modal -->
+    <div id="photo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="記録写真の拡大表示">
+      <div class="comic-panel modal-card photo-modal-card">
+        <button id="photo-modal-close" class="modal-close-btn" type="button" aria-label="閉じる">✕</button>
+        <div class="captured-photo-frame">
+          <img id="photo-modal-img" alt="保存されたトレーニング写真" />
+        </div>
+        <div class="photo-modal-meta">
+          <div>
+            <strong id="photo-modal-reps">10 REPS</strong>
+            <p id="photo-modal-time">2026/12/23 10:00</p>
+          </div>
+          <div class="photo-modal-btns">
+            <a id="photo-modal-download" class="btn btn-yellow btn-sm" download="pushup-photo.jpg">保存</a>
+            <button id="photo-modal-delete" class="btn btn-dark btn-sm" type="button">削除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
