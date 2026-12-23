@@ -931,9 +931,9 @@ function bindEvents() {
 
 const TRAINER_STORAGE_KEY = 'pushup_cheer_trainer';
 const TRAINER_AVATARS = {
-  iron: '/trainers/iron.jpg',
-  thunder: '/trainers/thunder.jpg',
-  titan: '/trainers/titan.jpg',
+  iron: '/trainers/iron.png',
+  thunder: '/trainers/thunder.png',
+  titan: '/trainers/titan.png',
 };
 
 function setTrainer(id) {
