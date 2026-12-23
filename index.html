@@ -88,18 +88,14 @@
                 </div>
               </div>
 
-              <!-- Live HUD: Top Bar -->
+              <!-- Live HUD: Top Bar (RESET only) -->
               <div id="hud-top" class="hud-top hidden">
-                <div class="status-pill" id="pose-status-pill">
-                  <span class="status-dot"></span>
-                  <span id="pose-status-text">READY</span>
-                </div>
                 <button id="recalibrate-btn" class="hud-chip-btn" type="button" title="基準リセット">
                   RESET
                 </button>
               </div>
 
-              <!-- Live HUD: Comic Speech Bubble -->
+              <!-- Live HUD: Comic Speech Bubble (shown at intervals) -->
               <div id="cheer-bubble" class="cheer-bubble hidden" role="status" aria-live="polite">
                 <span id="cheer-text">GO!!</span>
               </div>
@@ -143,8 +139,11 @@
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- Compact 1-row Quick Bar (Tap TARGET to open settings) -->
+        <!-- VIEW 2: CALENDAR -->
+        <section id="view-calendar" class="view view-scroll" aria-label="達成カレンダー">
+          <!-- Moved Quick Bar (TARGET / TODAY / STREAK) -->
           <div class="comic-panel quick-bar">
             <button id="quick-target-btn" class="quick-target-btn" type="button" aria-label="目標回数を変更">
               <span class="quick-label">TARGET</span>
@@ -161,10 +160,6 @@
               <strong id="streak-days" class="quick-val">0<small>日</small></strong>
             </div>
           </div>
-        </section>
-
-        <!-- VIEW 2: CALENDAR -->
-        <section id="view-calendar" class="view view-scroll" aria-label="達成カレンダー">
           <div class="calendar-summary-grid">
             <div class="comic-panel summary-tile tile-yellow">
               <span class="summary-label">MONTH REPS</span>

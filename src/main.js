@@ -153,11 +153,12 @@ function initIcons() {
 }
 
 // ---------- Tracker ----------
+let cheerTimerId = null;
+
 const tracker = new PushupFaceTracker({
   downRatio: state.downRatio,
   onDown: () => {
     sound.playDownBeep();
-    showCheer('いい深さ！そのまま押し上げろ！');
   },
   onRep: () => {
     handleRepIncrement();
@@ -167,31 +168,52 @@ const tracker = new PushupFaceTracker({
   },
 });
 
+function shouldShowCheer(count, target) {
+  if (count === target) return true;
+  if (count > 0 && count % 10 === 0) return true;
+  if (target >= 5 && count === target - 1) return true;
+  return false;
+}
+
 function handleRepIncrement() {
   state.count += 1;
   updateCounterUI(true);
 
   const msg = getCheerMessage(state.count, state.target);
-  showCheer(msg);
 
   if (state.count === state.target && !state.goalReachedInSet) {
     state.goalReachedInSet = true;
+    showCheer(msg, 3000);
     sound.playShutter();
     setTimeout(() => sound.playFanfare(), 160);
     sound.speak(`${state.count}回！目標達成！最高の頑張りだ！`);
     captureAndSaveAchievement(msg);
   } else {
     sound.playRepCount();
-    sound.speak(`${state.count}回！${msg}`);
+    if (shouldShowCheer(state.count, state.target)) {
+      showCheer(msg, 2200);
+      sound.speak(`${state.count}回！${msg}`);
+    } else {
+      sound.speak(`${state.count}`);
+    }
   }
 }
 
-function showCheer(text) {
+function showCheer(text, durationMs = 2200) {
+  if (cheerTimerId) {
+    clearTimeout(cheerTimerId);
+    cheerTimerId = null;
+  }
   el.cheerText.textContent = text;
   el.cheerBubble.classList.remove('hidden');
   el.cheerBubble.classList.remove('pop');
   void el.cheerBubble.offsetWidth;
   el.cheerBubble.classList.add('pop');
+
+  cheerTimerId = setTimeout(() => {
+    el.cheerBubble.classList.add('hidden');
+    cheerTimerId = null;
+  }, durationMs);
 }
 
 function updateCounterUI(bump = false) {
@@ -208,20 +230,7 @@ function updateCounterUI(bump = false) {
   }
 }
 
-function updateLiveStatus(phase, ratio, hasFace) {
-  el.poseStatusPill.classList.remove('ready', 'down');
-  if (!hasFace) {
-    el.poseStatusText.textContent = '顔をカメラに映してください';
-  } else if (phase === 'CALIBRATING') {
-    el.poseStatusText.textContent = '基準位置を測定中…（腕を伸ばしてキープ）';
-  } else if (phase === 'DOWN') {
-    el.poseStatusPill.classList.add('down');
-    el.poseStatusText.textContent = 'DOWN検知！押し上げよう！';
-  } else {
-    el.poseStatusPill.classList.add('ready');
-    el.poseStatusText.textContent = '計測中（下がるとカウント）';
-  }
-
+function updateLiveStatus(_phase, ratio) {
   // Update depth meter (map ratio 1.0 -> 0%, downRatio * 1.15 -> 100%)
   const maxRatio = state.downRatio + 0.25;
   const pct = Math.max(0, Math.min(100, ((ratio - 0.95) / (maxRatio - 0.95)) * 100));
@@ -291,13 +300,8 @@ function enterActiveMode(mode) {
   el.hudBottom.classList.remove('hidden');
   el.depthMeterWrap.classList.remove('hidden');
   el.activeControls.classList.remove('hidden');
+  el.cheerBubble.classList.add('hidden');
   el.demoRepBtn.classList.toggle('hidden', mode !== 'demo');
-
-  showCheer(
-    mode === 'demo'
-      ? 'DEMO起動！+1 REP でテスト！'
-      : 'READY! 腕立て伏せスタート！'
-  );
 }
 
 function stopActiveMode() {
@@ -330,6 +334,22 @@ function syncCanvasSize(width, height) {
   }
 }
 
+function drawWhiteFillLightMask(box, canvasW, canvasH, mirrorX) {
+  // Fill entire viewport with pure white to illuminate the user's face
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  if (box) {
+    const x = mirrorX ? canvasW - box.x - box.width : box.x;
+    ctx.clearRect(x, box.y, box.width, box.height);
+  } else {
+    // Center guide cutout before face is detected
+    const gw = canvasW * 0.56;
+    const gh = canvasH * 0.42;
+    ctx.clearRect((canvasW - gw) / 2, (canvasH - gh) / 2 - canvasH * 0.05, gw, gh);
+  }
+}
+
 function drawFaceFrame(box, canvasW, canvasH, mirrorX) {
   const x = mirrorX ? canvasW - box.x - box.width : box.x;
   const y = box.y;
@@ -337,53 +357,24 @@ function drawFaceFrame(box, canvasW, canvasH, mirrorX) {
   const h = box.height;
 
   const isDown = tracker.phase === 'DOWN';
-  const color = isDown ? '#22c55e' : '#f97316';
+  const color = isDown ? '#22c55e' : '#ff3b30';
 
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
-
-  // Corner brackets for clean athletic HUD look
-  const corner = Math.min(28, w * 0.22, h * 0.22);
-  ctx.beginPath();
-  // Top-left
-  ctx.moveTo(x, y + corner);
-  ctx.lineTo(x, y);
-  ctx.lineTo(x + corner, y);
-  // Top-right
-  ctx.moveTo(x + w - corner, y);
-  ctx.lineTo(x + w, y);
-  ctx.lineTo(x + w, y + corner);
-  // Bottom-right
-  ctx.moveTo(x + w, y + h - corner);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x + w - corner, y + h);
-  // Bottom-left
-  ctx.moveTo(x + corner, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.lineTo(x, y + h - corner);
-  ctx.stroke();
-
-  // Subtle fill
-  ctx.fillStyle = isDown ? 'rgba(34, 197, 94, 0.12)' : 'rgba(249, 115, 22, 0.08)';
-  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
 
   // Label above face box
   const label = isDown
     ? `DOWN ${tracker.ratio.toFixed(2)}x`
-    : tracker.phase === 'CALIBRATING'
-      ? '基準測定中...'
-      : `FACE ${tracker.ratio.toFixed(2)}x`;
-  ctx.font = '700 14px Outfit, sans-serif';
+    : `FACE ${tracker.ratio.toFixed(2)}x`;
+  ctx.font = '800 14px Outfit, sans-serif';
   const textW = ctx.measureText(label).width;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect(x, Math.max(8, y - 28), textW + 16, 22, 6);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(label, x + 8, Math.max(24, y - 12));
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(x, Math.max(8, y - 26), textW + 16, 22);
+  ctx.fillStyle = '#ffd60a';
+  ctx.fillText(label, x + 8, Math.max(24, y - 10));
   ctx.restore();
 }
 
@@ -391,9 +382,10 @@ function loopCamera() {
   if (state.mode !== 'camera') return;
   if (el.video.videoWidth > 0 && el.video.videoHeight > 0) {
     syncCanvasSize(el.video.videoWidth, el.video.videoHeight);
-    ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
-
     const box = tracker.detectVideoFrame(el.video, performance.now());
+
+    // White fill-light outside the face box
+    drawWhiteFillLightMask(box, el.canvas.width, el.canvas.height, true);
     if (box) {
       drawFaceFrame(box, el.canvas.width, el.canvas.height, true);
     }
@@ -407,11 +399,8 @@ function loopDemo() {
   const h = 640;
   syncCanvasSize(w, h);
 
-  // Draw stylized gym mat / floor-view background
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#27272a');
-  grad.addColorStop(1, '#18181b');
-  ctx.fillStyle = grad;
+  // White fill-light background outside face box
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
 
   // Compute simulated face scale
@@ -419,13 +408,11 @@ function loopDemo() {
   if (state.demoAnim) {
     const elapsed = performance.now() - state.demoAnim.startTime;
     const t = Math.min(1, elapsed / state.demoAnim.duration);
-    // Smooth sin curve: 1.0 -> 1.48 -> 1.0
     scale = 1.0 + Math.sin(t * Math.PI) * 0.48;
     if (t >= 1) {
       state.demoAnim = null;
     }
   } else {
-    // Gentle breathing micro-motion
     scale = 1.0 + Math.sin(performance.now() * 0.003) * 0.02;
   }
 
@@ -436,14 +423,21 @@ function loopDemo() {
   const fx = (w - fw) / 2;
   const fy = (h - fh) / 2 - 20;
 
-  // Draw stylized pushing face illustration
+  // Dark backdrop strictly inside face box
+  ctx.fillStyle = '#27272a';
+  ctx.fillRect(fx, fy, fw, fh);
+
+  // Draw stylized pushing face illustration inside face box
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(fx, fy, fw, fh);
+  ctx.clip();
+
   ctx.fillStyle = '#fde68a';
   ctx.beginPath();
   ctx.ellipse(w / 2, fy + fh / 2, fw * 0.44, fh * 0.48, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sweat drop when down
   if (scale > 1.2) {
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
@@ -451,7 +445,6 @@ function loopDemo() {
     ctx.fill();
   }
 
-  // Eyes
   ctx.fillStyle = '#18181b';
   const eyeY = fy + fh * 0.44;
   ctx.beginPath();
@@ -459,7 +452,6 @@ function loopDemo() {
   ctx.arc(w / 2 + fw * 0.16, eyeY, 6 * scale, 0, Math.PI * 2);
   ctx.fill();
 
-  // Determined mouth
   ctx.strokeStyle = '#18181b';
   ctx.lineWidth = 4;
   ctx.beginPath();

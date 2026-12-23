@@ -305,46 +305,12 @@ input {
   z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  background: var(--ink);
-  color: #fff;
-  border: 2px solid #fff;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-
-.status-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #a1a1aa;
-}
-
-.status-pill.ready .status-dot {
-  background: var(--cyan);
-}
-
-.status-pill.down {
-  background: var(--red);
-}
-
-.status-pill.down .status-dot {
-  background: var(--yellow);
-}
-
 .hud-chip-btn {
-  border: 2px solid var(--ink);
+  border: 2.5px solid var(--ink);
   background: var(--yellow);
   color: var(--ink);
   box-shadow: 2.5px 2.5px 0 var(--ink);
@@ -355,25 +321,45 @@ input {
   cursor: pointer;
 }
 
-/* Comic Speech Bubble */
+/* Manga / Comic Speech Bubble with Tail */
 .cheer-bubble {
   position: absolute;
-  bottom: 104px;
+  bottom: 112px;
   left: 50%;
   transform: translateX(-50%) rotate(-2deg);
-  z-index: 5;
-  background: var(--yellow);
+  z-index: 6;
+  background: #ffffff;
   color: var(--ink);
   border: 3px solid var(--ink);
+  border-radius: 18px;
   box-shadow: 4px 4px 0 var(--ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 900;
-  padding: 6px 16px;
+  padding: 9px 18px;
   white-space: nowrap;
   max-width: calc(100% - 28px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: visible;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.cheer-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  left: 28px;
+  border-width: 14px 10px 0 6px;
+  border-style: solid;
+  border-color: var(--ink) transparent transparent transparent;
+}
+
+.cheer-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  left: 30px;
+  border-width: 10px 7px 0 4px;
+  border-style: solid;
+  border-color: #ffffff transparent transparent transparent;
 }
 
 .cheer-bubble.pop {
