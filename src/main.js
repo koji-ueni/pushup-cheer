@@ -213,24 +213,14 @@ function handleRepIncrement() {
     showCheer(msg, 3000);
     sound.playShutter();
     setTimeout(() => sound.playFanfare(), 160);
-    sound.speak(
-      lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`,
-      lang,
-      state.trainerId
-    );
+    sound.playRepVoice(state.count, state.target, lang, state.trainerId, msg);
     captureAndSaveAchievement(msg);
   } else {
     sound.playRepCount();
     if (shouldShowCheer(state.count, state.target)) {
       showCheer(msg, 2200);
-      sound.speak(
-        lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`,
-        lang,
-        state.trainerId
-      );
-    } else {
-      sound.speak(`${state.count}`, lang, state.trainerId);
     }
+    sound.playRepVoice(state.count, state.target, lang, state.trainerId, msg);
   }
 }
 

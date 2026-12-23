@@ -132,7 +132,49 @@ class SoundEngine {
     }
   }
 
+  playVoiceClip(trainerId, lang, clipName, fallbackText = '') {
+    if (!this.enabled || typeof Audio === 'undefined') return;
+    this.stopSpeech();
+    const safeTrainer = ['iron', 'thunder', 'titan'].includes(trainerId) ? trainerId : 'iron';
+    const safeLang = lang === 'en' ? 'en' : 'ja';
+    const src = `/voices/${safeTrainer}/${safeLang}/${clipName}.mp3`;
+
+    try {
+      const audio = new Audio(src);
+      this.activeAudio = audio;
+      audio.play().catch(() => {
+        if (fallbackText) this.speak(fallbackText, safeLang, safeTrainer);
+      });
+    } catch {
+      if (fallbackText) this.speak(fallbackText, safeLang, safeTrainer);
+    }
+  }
+
+  playRepVoice(count, target, lang = 'ja', trainerId = 'iron', fallbackText = '') {
+    if (!this.enabled) return;
+    if (count >= target) {
+      this.playVoiceClip(trainerId, lang, 'goal', fallbackText);
+      return;
+    }
+    if (count >= 1 && count <= 10) {
+      this.playVoiceClip(trainerId, lang, String(count), String(count));
+      return;
+    }
+    // 11+ reps: energetic shouts ("はっ！", "もっとだ！", "ゴー！" / "Hah!", "More!", "Go!")
+    const shoutIdx = ((count - 11) % 3) + 1;
+    this.playVoiceClip(trainerId, lang, `shout_${shoutIdx}`, fallbackText || String(count));
+  }
+
   stopSpeech() {
+    if (this.activeAudio) {
+      try {
+        this.activeAudio.pause();
+        this.activeAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.activeAudio = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
