@@ -104,9 +104,14 @@
                 </button>
               </div>
 
-              <!-- Live HUD: Comic Speech Bubble (shown at intervals) -->
-              <div id="cheer-bubble" class="cheer-bubble hidden" role="status" aria-live="polite">
-                <span id="cheer-text">GO!!</span>
+              <!-- Live HUD: Corner Muscular Trainer & Manga Speech Bubble -->
+              <div id="trainer-stage" class="trainer-stage hidden">
+                <div id="trainer-corner" class="trainer-corner">
+                  <img id="trainer-avatar-img" src="/trainers/iron.jpg" alt="Trainer" />
+                </div>
+                <div id="cheer-bubble" class="cheer-bubble hidden" role="status" aria-live="polite">
+                  <span id="cheer-text">GO!!</span>
+                </div>
               </div>
 
               <!-- Live HUD: Depth Meter -->
@@ -339,6 +344,26 @@
             <span>EASY (1.15x)</span>
             <span>NORMAL (1.30x)</span>
             <span>DEEP (1.65x)</span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="panel-row">
+            <h3 class="panel-title">TRAINER</h3>
+          </div>
+          <div class="trainer-picker" role="group" aria-label="トレーナー選択">
+            <button class="trainer-card active" type="button" data-trainer="iron">
+              <img src="/trainers/iron.jpg" alt="CAPTAIN IRON" />
+              <span>CAPTAIN IRON</span>
+            </button>
+            <button class="trainer-card" type="button" data-trainer="thunder">
+              <img src="/trainers/thunder.jpg" alt="SGT. THUNDER" />
+              <span>SGT. THUNDER</span>
+            </button>
+            <button class="trainer-card" type="button" data-trainer="titan">
+              <img src="/trainers/titan.jpg" alt="LADY TITAN" />
+              <span>LADY TITAN</span>
+            </button>
           </div>
         </div>
 

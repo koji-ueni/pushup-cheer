@@ -76,6 +76,10 @@ const el = {
   poseStatusPill: document.getElementById('pose-status-pill'),
   poseStatusText: document.getElementById('pose-status-text'),
   recalibrateBtn: document.getElementById('recalibrate-btn'),
+  trainerStage: document.getElementById('trainer-stage'),
+  trainerCorner: document.getElementById('trainer-corner'),
+  trainerAvatarImg: document.getElementById('trainer-avatar-img'),
+  trainerCards: document.querySelectorAll('.trainer-card[data-trainer]'),
   cheerBubble: document.getElementById('cheer-bubble'),
   cheerText: document.getElementById('cheer-text'),
   depthMeterWrap: document.getElementById('depth-meter-wrap'),
@@ -205,6 +209,14 @@ function handleRepIncrement() {
   }
 }
 
+function bounceTrainer() {
+  if (!el.trainerCorner) return;
+  el.trainerCorner.classList.remove('bounce');
+  void el.trainerCorner.offsetWidth;
+  el.trainerCorner.classList.add('bounce');
+  setTimeout(() => el.trainerCorner.classList.remove('bounce'), 220);
+}
+
 function showCheer(text, durationMs = 2200) {
   if (cheerTimerId) {
     clearTimeout(cheerTimerId);
@@ -215,6 +227,7 @@ function showCheer(text, durationMs = 2200) {
   el.cheerBubble.classList.remove('pop');
   void el.cheerBubble.offsetWidth;
   el.cheerBubble.classList.add('pop');
+  bounceTrainer();
 
   cheerTimerId = setTimeout(() => {
     el.cheerBubble.classList.add('hidden');
@@ -306,6 +319,7 @@ function enterActiveMode(mode) {
   el.hudBottom.classList.remove('hidden');
   el.depthMeterWrap.classList.remove('hidden');
   el.activeControls.classList.remove('hidden');
+  el.trainerStage.classList.remove('hidden');
   el.cheerBubble.classList.add('hidden');
   el.demoRepBtn.classList.toggle('hidden', mode !== 'demo');
 }
@@ -329,6 +343,7 @@ function stopActiveMode() {
   el.hudTop.classList.add('hidden');
   el.hudBottom.classList.add('hidden');
   el.depthMeterWrap.classList.add('hidden');
+  el.trainerStage.classList.add('hidden');
   el.cheerBubble.classList.add('hidden');
   el.activeControls.classList.add('hidden');
 }
@@ -914,10 +929,41 @@ function bindEvents() {
   });
 }
 
+const TRAINER_STORAGE_KEY = 'pushup_cheer_trainer';
+const TRAINER_AVATARS = {
+  iron: '/trainers/iron.jpg',
+  thunder: '/trainers/thunder.jpg',
+  titan: '/trainers/titan.jpg',
+};
+
+function setTrainer(id) {
+  const validId = TRAINER_AVATARS[id] ? id : 'iron';
+  if (el.trainerAvatarImg) {
+    el.trainerAvatarImg.src = TRAINER_AVATARS[validId];
+  }
+  el.trainerCards.forEach((card) => {
+    card.classList.toggle('active', card.dataset.trainer === validId);
+  });
+  try {
+    localStorage.setItem(TRAINER_STORAGE_KEY, validId);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+el.trainerCards.forEach((card) => {
+  card.addEventListener('click', () => setTrainer(card.dataset.trainer));
+});
+
 // ---------- Init ----------
 initIcons();
 bindEvents();
 setTarget(10);
+try {
+  setTrainer(localStorage.getItem(TRAINER_STORAGE_KEY) || 'iron');
+} catch {
+  setTrainer('iron');
+}
 applyLanguage();
 
 if ('serviceWorker' in navigator) {
