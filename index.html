@@ -299,11 +299,11 @@
             </div>
           </div>
           <div class="preset-chips" role="group" aria-label="目標回数のプリセット">
-            <button class="chip" type="button" data-target="5">5</button>
             <button class="chip active" type="button" data-target="10">10</button>
-            <button class="chip" type="button" data-target="15">15</button>
             <button class="chip" type="button" data-target="20">20</button>
             <button class="chip" type="button" data-target="30">30</button>
+            <button class="chip" type="button" data-target="50">50</button>
+            <button class="chip" type="button" data-target="100">100</button>
           </div>
         </div>
 
@@ -358,9 +358,15 @@
     <!-- Achievement Modal -->
     <div id="achievement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="achieve-title">
       <div class="comic-panel modal-card">
+        <button id="achieve-modal-close" class="modal-close-btn" type="button" aria-label="閉じる">✕</button>
         <div class="achieve-badge">MISSION CLEAR!!</div>
         <h2 id="achieve-title" class="achieve-title">目標達成！</h2>
         <p id="achieve-subtitle" class="achieve-subtitle">10 REPS COMPLETED</p>
+
+        <div class="achieve-trainer-row">
+          <img id="achieve-trainer-img" class="achieve-trainer-img" src="/trainers/iron-smile.jpg" alt="Smiling trainer" />
+          <div id="achieve-trainer-quote" class="achieve-trainer-quote">限界突破！これぞヒーローの筋肉だ！</div>
+        </div>
 
         <div class="captured-photo-frame">
           <img id="captured-photo-img" alt="目標達成時に撮影された頑張っている顔" />

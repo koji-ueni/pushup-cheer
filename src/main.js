@@ -123,6 +123,9 @@ const el = {
 
   // Achievement Modal
   achieveModal: document.getElementById('achievement-modal'),
+  achieveModalClose: document.getElementById('achieve-modal-close'),
+  achieveTrainerImg: document.getElementById('achieve-trainer-img'),
+  achieveTrainerQuote: document.getElementById('achieve-trainer-quote'),
   achieveTitle: document.getElementById('achieve-title'),
   achieveSubtitle: document.getElementById('achieve-subtitle'),
   capturedPhotoImg: document.getElementById('captured-photo-img'),
@@ -585,10 +588,18 @@ async function captureAndSaveAchievement(cheerNote = '') {
 
   await refreshRecordsAndUI();
 
-  // Show achievement modal
+  // Show achievement modal with smiling trainer
   el.achieveTitle.textContent =
     reps >= state.target ? t('achieveTitleGoal') : t('achieveTitleSaved', reps);
   el.achieveSubtitle.textContent = t('achieveSubtitle', reps);
+  if (el.achieveTrainerImg) {
+    el.achieveTrainerImg.src =
+      TRAINER_SMILE_AVATARS[state.trainerId] || TRAINER_SMILE_AVATARS.iron;
+  }
+  if (el.achieveTrainerQuote) {
+    el.achieveTrainerQuote.textContent =
+      cheerNote || getCheerMessage(reps, state.target, getLang(), state.trainerId);
+  }
   el.capturedPhotoImg.src = photoDataUrl;
   el.achieveDownloadLink.href = photoDataUrl;
   el.achieveDownloadLink.download = `pushup-${formatDateKey()}-${reps}reps.jpg`;
@@ -915,6 +926,14 @@ function bindEvents() {
   });
 
   // Achievement Modal
+  el.achieveModalClose.addEventListener('click', () => {
+    el.achieveModal.classList.add('hidden');
+  });
+
+  el.achieveModal.addEventListener('click', (e) => {
+    if (e.target === el.achieveModal) el.achieveModal.classList.add('hidden');
+  });
+
   el.achieveSaveCalendarBtn.addEventListener('click', () => {
     el.achieveModal.classList.add('hidden');
     stopActiveMode();
@@ -927,7 +946,6 @@ function bindEvents() {
     state.count = 0;
     state.goalReachedInSet = false;
     updateCounterUI(false);
-    showCheer('次のセット開始！ファイト！');
   });
 
   // Day Detail Modal
@@ -962,6 +980,11 @@ const TRAINER_AVATARS = {
   iron: '/trainers/iron.png',
   thunder: '/trainers/thunder.png',
   titan: '/trainers/titan.png',
+};
+const TRAINER_SMILE_AVATARS = {
+  iron: '/trainers/iron-smile.jpg',
+  thunder: '/trainers/thunder-smile.jpg',
+  titan: '/trainers/titan-smile.jpg',
 };
 
 function setTrainer(id) {
