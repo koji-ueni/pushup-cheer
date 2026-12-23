@@ -94,8 +94,10 @@ class SoundEngine {
     const matching = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
     if (matching.length === 0) return null;
 
-    const femaleHints = /female|woman|kyoko|o-ren|haruka|nanami|samantha|victoria|karen|zira|google.*female/i;
-    const maleHints = /male|man|otoya|ichiro|keita|alex|daniel|fred|david|google.*male/i;
+    const femaleHints =
+      /female|woman|kyoko|o-ren|haruka|nanami|sayaka|ayumi|samantha|victoria|karen|zira|ja-jp-x-jab|ja-jp-x-htm|standard-a|standard-b/i;
+    const maleHints =
+      /male|man|otoya|hattori|ichiro|keita|daichi|naoki|alex|daniel|fred|david|aaron|arthur|ja-jp-x-jac|ja-jp-x-jad|standard-c|standard-d/i;
 
     const preferred = matching.find((v) =>
       preferFemale ? femaleHints.test(v.name) : maleHints.test(v.name)
@@ -111,11 +113,11 @@ class SoundEngine {
       const langCode = lang === 'en' ? 'en-US' : 'ja-JP';
       utter.lang = langCode;
 
-      // Distinct voice profiles per muscular trainer
+      // Distinct voice profiles per muscular trainer (extra-low pitch for male voices on female-default TTS)
       const profiles = {
-        iron: { rate: 1.15, pitch: 1.0, female: false },
-        thunder: { rate: 1.04, pitch: 0.72, female: false },
-        titan: { rate: 1.18, pitch: 1.38, female: true },
+        iron: { rate: 1.12, pitch: 0.55, female: false },
+        thunder: { rate: 1.0, pitch: 0.35, female: false },
+        titan: { rate: 1.16, pitch: 1.35, female: true },
       };
       const profile = profiles[trainerId] || profiles.iron;
       utter.rate = profile.rate;
