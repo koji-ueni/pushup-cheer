@@ -204,3 +204,46 @@ export function getCheerMessage(count, target, lang = 'ja', trainerId = 'iron') 
 
   return lines.pool[(count - 1) % lines.pool.length];
 }
+
+const TRAINER_PROMPTS = {
+  iron: {
+    ja: {
+      prep: '顔をカメラに映して構えろ！',
+      cheat: 'こら！スマホを床に置いて勝負だ！',
+    },
+    en: {
+      prep: 'GET IN POSITION! SHOW YOUR FACE!',
+      cheat: 'HEY! PUT THE PHONE ON THE FLOOR!',
+    },
+  },
+  thunder: {
+    ja: {
+      prep: 'おい兵士！顔が映ってないぞ！構えろ！',
+      cheat: 'ズルは許さん！スマホを床に置け！',
+    },
+    en: {
+      prep: 'SOLDIER! GET YOUR FACE IN FRAME!',
+      cheat: 'NO CHEATING! PHONE ON THE FLOOR!',
+    },
+  },
+  titan: {
+    ja: {
+      prep: 'カメラの前に来て準備してね！',
+      cheat: 'スマホは床に置いてね！ズルはダメだよ！',
+    },
+    en: {
+      prep: 'GET READY IN FRONT OF THE CAMERA!',
+      cheat: 'PUT THE PHONE DOWN! NO CHEATING!',
+    },
+  },
+};
+
+export function getPrepMessage(lang = 'ja', trainerId = 'iron') {
+  const p = TRAINER_PROMPTS[trainerId] || TRAINER_PROMPTS.iron;
+  return p[lang === 'en' ? 'en' : 'ja'].prep;
+}
+
+export function getCheatWarningMessage(lang = 'ja', trainerId = 'iron') {
+  const p = TRAINER_PROMPTS[trainerId] || TRAINER_PROMPTS.iron;
+  return p[lang === 'en' ? 'en' : 'ja'].cheat;
+}

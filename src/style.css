@@ -1016,9 +1016,9 @@ input {
   line-height: 1.15;
 }
 
-.day-detail-modal-card {
+.modal-card.day-detail-modal-card {
   text-align: left;
-  padding-top: 56px;
+  padding-top: 58px;
 }
 
 /* Day Detail Card */

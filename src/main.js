@@ -16,7 +16,7 @@ import {
   getAllWorkouts,
   saveWorkoutRecord,
 } from './db.js';
-import { getCheerMessage, sound } from './sound.js';
+import { getCheerMessage, getCheatWarningMessage, getPrepMessage, sound } from './sound.js';
 import { getLang, t, toggleLang } from './i18n.js';
 
 // ---------- State ----------
@@ -34,7 +34,15 @@ const state = {
   calMonth: new Date().getMonth(),
   selectedDate: formatDateKey(new Date()),
   activePhotoRecordId: null,
+  activePhotoDataUrl: null,
+  activePhotoReps: 0,
+  lastAchievePhotoUrl: null,
+  lastAchieveReps: 0,
   trainerId: 'iron',
+  isPhoneUnstable: false,
+  unstableUntil: 0,
+  noFaceSince: 0,
+  currentPromptType: null, // 'prep' | 'cheat' | null
 };
 
 // ---------- DOM ----------
@@ -130,6 +138,7 @@ const el = {
   achieveSubtitle: document.getElementById('achieve-subtitle'),
   capturedPhotoImg: document.getElementById('captured-photo-img'),
   achieveSaveCalendarBtn: document.getElementById('achieve-save-calendar-btn'),
+  achieveShareBtn: document.getElementById('achieve-share-btn'),
   achieveDownloadLink: document.getElementById('achieve-download-link'),
   achieveContinueBtn: document.getElementById('achieve-continue-btn'),
 
@@ -139,6 +148,7 @@ const el = {
   photoModalImg: document.getElementById('photo-modal-img'),
   photoModalReps: document.getElementById('photo-modal-reps'),
   photoModalTime: document.getElementById('photo-modal-time'),
+  photoModalShare: document.getElementById('photo-modal-share'),
   photoModalDownload: document.getElementById('photo-modal-download'),
   photoModalDelete: document.getElementById('photo-modal-delete'),
 };
@@ -188,6 +198,9 @@ function shouldShowCheer(count, target) {
 }
 
 function handleRepIncrement() {
+  if (state.mode === 'camera' && state.isPhoneUnstable) {
+    return;
+  }
   state.count += 1;
   updateCounterUI(true);
 
@@ -228,6 +241,7 @@ function showCheer(text, durationMs = 2200) {
     clearTimeout(cheerTimerId);
     cheerTimerId = null;
   }
+  state.currentPromptType = null;
   el.cheerText.textContent = text;
   el.cheerBubble.classList.remove('hidden');
   el.cheerBubble.classList.remove('pop');
@@ -235,10 +249,36 @@ function showCheer(text, durationMs = 2200) {
   el.cheerBubble.classList.add('pop');
   bounceTrainer();
 
-  cheerTimerId = setTimeout(() => {
-    el.cheerBubble.classList.add('hidden');
+  if (durationMs > 0) {
+    cheerTimerId = setTimeout(() => {
+      el.cheerBubble.classList.add('hidden');
+      cheerTimerId = null;
+    }, durationMs);
+  }
+}
+
+function showPersistentPrompt(type, text) {
+  if (state.currentPromptType === type && !el.cheerBubble.classList.contains('hidden')) {
+    return;
+  }
+  if (cheerTimerId) {
+    clearTimeout(cheerTimerId);
     cheerTimerId = null;
-  }, durationMs);
+  }
+  state.currentPromptType = type;
+  el.cheerText.textContent = text;
+  el.cheerBubble.classList.remove('hidden');
+  el.cheerBubble.classList.remove('pop');
+  void el.cheerBubble.offsetWidth;
+  el.cheerBubble.classList.add('pop');
+  bounceTrainer();
+}
+
+function clearPersistentPrompt(type) {
+  if (state.currentPromptType === type) {
+    state.currentPromptType = null;
+    el.cheerBubble.classList.add('hidden');
+  }
 }
 
 function updateCounterUI(bump = false) {
@@ -255,7 +295,31 @@ function updateCounterUI(bump = false) {
   }
 }
 
-function updateLiveStatus(_phase, ratio) {
+function updateLiveStatus(_phase, ratio, hasFace) {
+  const now = performance.now();
+
+  if (state.mode === 'camera') {
+    // 1. Check accelerometer anti-cheat (phone must rest flat on the floor)
+    if (now < state.unstableUntil) {
+      state.isPhoneUnstable = true;
+      showPersistentPrompt('cheat', getCheatWarningMessage(getLang(), state.trainerId));
+    } else {
+      state.isPhoneUnstable = false;
+      clearPersistentPrompt('cheat');
+
+      // 2. If no face detected, prompt user to get ready
+      if (!hasFace) {
+        if (!state.noFaceSince) state.noFaceSince = now;
+        if (now - state.noFaceSince > 700) {
+          showPersistentPrompt('prep', getPrepMessage(getLang(), state.trainerId));
+        }
+      } else {
+        state.noFaceSince = 0;
+        clearPersistentPrompt('prep');
+      }
+    }
+  }
+
   // Update depth meter (map ratio 1.0 -> 0%, downRatio * 1.15 -> 100%)
   const maxRatio = state.downRatio + 0.25;
   const pct = Math.max(0, Math.min(100, ((ratio - 0.95) / (maxRatio - 0.95)) * 100));
@@ -269,11 +333,65 @@ function updateLiveStatus(_phase, ratio) {
   el.depthRatioText.textContent = `${ratio.toFixed(2)}x`;
 }
 
+// ---------- Accelerometer Anti-Cheat Guard ----------
+function handleDeviceMotion(event) {
+  if (state.mode !== 'camera') return;
+  const acc = event.acceleration;
+  const accG = event.accelerationIncludingGravity;
+  let unstable = false;
+
+  // Check sudden linear movement (holding & shaking phone)
+  if (acc && (acc.x !== null || acc.y !== null || acc.z !== null)) {
+    const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+    if (mag > 1.8) unstable = true;
+  }
+
+  // Check if phone is tilted upright instead of flat on the floor (|z| near 9.8 when flat)
+  if (accG && accG.z !== null && (accG.x !== null || accG.y !== null)) {
+    const absZ = Math.abs(accG.z || 0);
+    const total = Math.sqrt((accG.x || 0) ** 2 + (accG.y || 0) ** 2 + (accG.z || 0) ** 2);
+    if (total > 5 && absZ < 6.5) {
+      unstable = true;
+    }
+  }
+
+  if (unstable) {
+    state.unstableUntil = performance.now() + 1800;
+  }
+}
+
+async function requestMotionPermissionIfNeeded() {
+  if (
+    typeof DeviceMotionEvent !== 'undefined' &&
+    typeof DeviceMotionEvent.requestPermission === 'function'
+  ) {
+    try {
+      await DeviceMotionEvent.requestPermission();
+    } catch {
+      // Ignore if denied or unsupported
+    }
+  }
+}
+
+function startMotionGuard() {
+  state.isPhoneUnstable = false;
+  state.unstableUntil = 0;
+  window.addEventListener('devicemotion', handleDeviceMotion);
+}
+
+function stopMotionGuard() {
+  window.removeEventListener('devicemotion', handleDeviceMotion);
+  state.isPhoneUnstable = false;
+  state.unstableUntil = 0;
+}
+
 // ---------- Camera & Demo Loop ----------
 async function startCameraMode() {
   try {
     el.startCameraBtn.disabled = true;
     el.startCameraBtn.textContent = t('preparingCamera');
+
+    await requestMotionPermissionIfNeeded();
 
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -315,8 +433,14 @@ function enterActiveMode(mode) {
   state.mode = mode;
   state.count = 0;
   state.goalReachedInSet = false;
+  state.noFaceSince = 0;
+  state.currentPromptType = null;
   tracker.resetSession();
   updateCounterUI(false);
+
+  if (mode === 'camera') {
+    startMotionGuard();
+  }
 
   el.idleOverlay.classList.add('hidden');
   el.hudTop.classList.remove('hidden');
@@ -329,6 +453,7 @@ function enterActiveMode(mode) {
 }
 
 function stopActiveMode() {
+  stopMotionGuard();
   if (state.rafId) {
     cancelAnimationFrame(state.rafId);
     state.rafId = null;
@@ -598,10 +723,49 @@ async function captureAndSaveAchievement(cheerNote = '') {
     el.achieveTrainerQuote.textContent =
       cheerNote || getCheerMessage(reps, state.target, getLang(), state.trainerId);
   }
+  state.lastAchievePhotoUrl = photoDataUrl;
+  state.lastAchieveReps = reps;
   el.capturedPhotoImg.src = photoDataUrl;
   el.achieveDownloadLink.href = photoDataUrl;
   el.achieveDownloadLink.download = `pushup-${formatDateKey()}-${reps}reps.jpg`;
   el.achieveModal.classList.remove('hidden');
+}
+
+async function sharePhotoRecord(photoDataUrl, reps) {
+  if (!photoDataUrl) return;
+  const text = t('shareText', reps);
+
+  try {
+    const res = await fetch(photoDataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], `pushup-${formatDateKey()}-${reps}reps.jpg`, {
+      type: 'image/jpeg',
+    });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: 'PUSH-UP CHEER',
+        text,
+        files: [file],
+      });
+      return;
+    }
+
+    if (navigator.share) {
+      await navigator.share({
+        title: 'PUSH-UP CHEER',
+        text,
+        url: window.location.href,
+      });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+
+  // Fallback: open X (Twitter) intent with text
+  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+  window.open(tweetUrl, '_blank', 'noopener,noreferrer');
 }
 
 // ---------- Calendar & History ----------
@@ -747,6 +911,8 @@ function renderDayRecords(byDate) {
 
 function openPhotoModal(rec) {
   state.activePhotoRecordId = rec.id;
+  state.activePhotoDataUrl = rec.photoDataUrl;
+  state.activePhotoReps = rec.reps;
   el.photoModalImg.src = rec.photoDataUrl;
   el.photoModalReps.textContent = t('photoModalReps', rec.reps, rec.target);
   const tDate = new Date(rec.timestamp);
@@ -774,9 +940,11 @@ function applyLanguage() {
   // Settings & Modals
   const settingsTitle = document.getElementById('settings-modal-title');
   if (settingsTitle) settingsTitle.textContent = t('settingsTitle');
+  el.achieveShareBtn.textContent = t('sharePhoto');
   el.achieveSaveCalendarBtn.textContent = t('viewInCalendar');
   el.achieveDownloadLink.textContent = t('savePhoto');
   el.achieveContinueBtn.textContent = t('anotherSet');
+  el.photoModalShare.textContent = t('shareBtn');
   el.photoModalDownload.textContent = t('saveBtn');
   el.photoModalDelete.textContent = t('deleteBtn');
 
@@ -930,6 +1098,10 @@ function bindEvents() {
     if (e.target === el.achieveModal) closeAchieveToIdle();
   });
 
+  el.achieveShareBtn.addEventListener('click', () => {
+    sharePhotoRecord(state.lastAchievePhotoUrl, state.lastAchieveReps);
+  });
+
   el.achieveSaveCalendarBtn.addEventListener('click', () => {
     el.achieveModal.classList.add('hidden');
     stopActiveMode();
@@ -956,6 +1128,10 @@ function bindEvents() {
   // Photo Lightbox Modal
   el.photoModalClose.addEventListener('click', () => {
     el.photoModal.classList.add('hidden');
+  });
+
+  el.photoModalShare.addEventListener('click', () => {
+    sharePhotoRecord(state.activePhotoDataUrl, state.activePhotoReps);
   });
 
   el.photoModal.addEventListener('click', (e) => {
