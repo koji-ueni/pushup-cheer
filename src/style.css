@@ -919,8 +919,29 @@ input {
   gap: 5px;
 }
 
+/* Calendar View: strictly 1 screen, no scroll */
+.view-calendar-fit {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.calendar-card-fit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+
+.calendar-grid-fit {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: 1fr;
+}
+
 .cal-cell {
-  aspect-ratio: 1 / 1.1;
   border-radius: 4px;
   border: 2px solid rgba(17, 17, 17, 0.16);
   background: var(--bg-page);
@@ -928,9 +949,27 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 2px;
+  padding: 3px 2px;
   cursor: pointer;
+  position: relative;
+  overflow: hidden;
   transition: transform 0.08s ease;
+}
+
+.cal-cell-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.cal-cell-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0.55) 0%, rgba(17, 17, 17, 0.1) 50%, rgba(17, 17, 17, 0.65) 100%);
+  z-index: 1;
 }
 
 .cal-cell.empty {
@@ -945,41 +984,41 @@ input {
 }
 
 .cal-cell.has-record {
-  background: var(--yellow);
   border-color: var(--ink);
+  border-width: 2.5px;
 }
 
-.cal-cell.selected {
-  background: var(--ink);
-  color: #fff;
-  border-color: var(--ink);
-  box-shadow: 2px 2px 0 var(--red);
-}
-
-.cal-cell.has-record.selected {
-  background: var(--red);
-  color: #fff;
+.cal-cell.has-record .cal-day-num {
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #111111;
 }
 
 .cal-day-num {
+  position: relative;
+  z-index: 2;
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
+  line-height: 1.1;
 }
 
 .cal-rep-pill {
+  position: relative;
+  z-index: 2;
   font-family: var(--font-comic);
   font-size: 12px;
   letter-spacing: 0.04em;
-  background: var(--ink);
-  color: var(--yellow);
-  padding: 0 5px;
-  border-radius: 3px;
-}
-
-.cal-cell.selected .cal-rep-pill {
   background: var(--yellow);
   color: var(--ink);
+  border: 1.5px solid var(--ink);
+  padding: 0 5px;
+  border-radius: 3px;
+  line-height: 1.15;
+}
+
+.day-detail-modal-card {
+  text-align: left;
+  padding-top: 48px;
 }
 
 /* Day Detail Card */

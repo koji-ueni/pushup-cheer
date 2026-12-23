@@ -104,39 +104,103 @@ class SoundEngine {
 
 export const sound = new SoundEngine();
 
-export function getCheerMessage(count, target, lang = 'ja') {
-  if (lang === 'en') {
-    if (count >= target) return 'MISSION CLEAR! YOU CRUSHED IT!';
-    const remaining = target - count;
-    if (remaining === 1) return 'LAST ONE! GIVE IT ALL!';
-    if (remaining === 2) return '2 MORE! KEEP PUSHING!';
-    if (remaining === 3) return '3 TO GO! YOU GOT THIS!';
-    if (count === Math.ceil(target / 2) && target >= 6) return 'HALFWAY THERE! GREAT PACE!';
-    const pool = [
-      'AWESOME! SOLID FORM!',
-      'BOOM! KEEP GOING!',
-      'BEAST MODE! NICE REP!',
-      'POW! STRONG PUSH!',
-      'UNSTOPPABLE! GREAT WORK!',
-    ];
-    return pool[(count - 1) % pool.length];
-  }
+const TRAINER_LINES = {
+  iron: {
+    ja: {
+      goal: '限界突破！これぞヒーローの筋肉だ！',
+      last1: 'ラスト1回！魂を燃やして押し上げろ！',
+      last2: 'あと2回！ヒーローは諦めない！',
+      last3: 'あと3回！気合を見せろ！',
+      half: '半分クリア！熱いパンプだ！',
+      pool: [
+        '魂の腕立てだ！燃えろ！',
+        'いいフォームだ！筋肉が叫んでるぜ！',
+        'ナイスパワー！その調子で突き進め！',
+        '最高だ！限界の向こう側へ行こうぜ！',
+      ],
+    },
+    en: {
+      goal: 'LIMIT BROKEN! TRUE HERO POWER!',
+      last1: 'LAST ONE! UNLEASH EVERYTHING!',
+      last2: '2 MORE! HEROES NEVER QUIT!',
+      last3: '3 TO GO! SHOW YOUR SPIRIT!',
+      half: 'HALFWAY! FEEL THAT HERO PUMP!',
+      pool: [
+        'FEEL THE BURN! PURE POWER!',
+        'SOLID FORM! MUSCLES ARE ROARING!',
+        'UNSTOPPABLE! KEEP CHARGING!',
+        'AWESOME! PUSH PAST YOUR LIMITS!',
+      ],
+    },
+  },
+  thunder: {
+    ja: {
+      goal: '任務完了だ！見事な根性だ兵士！',
+      last1: 'ラスト1回！泣き言は許さん、上げろ！',
+      last2: 'あと2回！腕を緩めるな！',
+      last3: 'あと3回！気合を入れ直せ！',
+      half: '折り返しだ！ここからが本番だぞ！',
+      pool: [
+        '甘いぞ！もっと深く沈め！',
+        'よし！そのキレを維持しろ！',
+        '止まるな！筋肉に休む暇を与えるな！',
+        '悪くない！だがまだいけるはずだ！',
+      ],
+    },
+    en: {
+      goal: 'MISSION COMPLETE! OUTSTANDING, SOLDIER!',
+      last1: 'FINAL REP! NO EXCUSES, PUSH IT!',
+      last2: '2 MORE! LOCK THAT CORE!',
+      last3: '3 TO GO! GIVE ME EVERYTHING!',
+      half: 'HALFWAY! NOW THE REAL DRILL BEGINS!',
+      pool: [
+        'DROP LOWER, SOLDIER! MOVE IT!',
+        'SHARP FORM! HOLD THAT PACE!',
+        'NO STOPPING! EARN EVERY REP!',
+        'NOT BAD! NOW PUSH HARDER!',
+      ],
+    },
+  },
+  titan: {
+    ja: {
+      goal: 'パーフェクト！あなたが最強のスターよ！',
+      last1: 'ラスト1回！最高の笑顔でフィニッシュ！',
+      last2: 'あと2回！そのまま輝き続けて！',
+      last3: 'あと3回！すっごくカッコいいよ！',
+      half: '半分クリア！リズム完璧だよ！',
+      pool: [
+        '最高にカッコいいよ！その調子！',
+        'ナイスプッシュ！どんどん強くなってる！',
+        'いい感じ！自分の力を信じて！',
+        'パワフル！見てて元気が出るよ！',
+      ],
+    },
+    en: {
+      goal: "PERFECT! YOU'RE AN ABSOLUTE STAR!",
+      last1: 'ONE LAST PUSH! FINISH WITH A SMILE!',
+      last2: '2 MORE! KEEP SHINING BRIGHT!',
+      last3: '3 TO GO! YOU LOOK AMAZING!',
+      half: 'HALFWAY THERE! FLAWLESS RHYTHM!',
+      pool: [
+        'YOU LOOK AMAZING! KEEP IT UP!',
+        'POWERFUL PUSH! GETTING STRONGER!',
+        'LOVE THAT ENERGY! BELIEVE IN YOURSELF!',
+        'FIERCE AND STRONG! YOU GOT THIS!',
+      ],
+    },
+  },
+};
 
-  if (count >= target) {
-    return '目標達成！最高の頑張りだ！';
-  }
+export function getCheerMessage(count, target, lang = 'ja', trainerId = 'iron') {
+  const persona = TRAINER_LINES[trainerId] || TRAINER_LINES.iron;
+  const lines = persona[lang === 'en' ? 'en' : 'ja'];
+
+  if (count >= target) return lines.goal;
   const remaining = target - count;
-  if (remaining === 1) return 'ラスト1回！出し切れ！';
-  if (remaining === 2) return 'あと2回！そのまま！';
-  if (remaining === 3) return 'あと3回！いけるぞ！';
-  if (count === Math.ceil(target / 2) && target >= 6) return '半分クリア！ナイスペース！';
+  if (remaining === 1) return lines.last1;
+  if (remaining === 2) return lines.last2;
+  if (remaining === 3) return lines.last3;
+  if (count === Math.ceil(target / 2) && target >= 6) return lines.half;
 
-  const pool = [
-    'ナイス！いいフォーム！',
-    'その調子！効いてるぞ！',
-    '素晴らしい！リズム最高！',
-    'いいね！しっかり下がれてる！',
-    'ファイト！筋肉が喜んでる！',
-  ];
-  return pool[(count - 1) % pool.length];
+  return lines.pool[(count - 1) % lines.pool.length];
 }

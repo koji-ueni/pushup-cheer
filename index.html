@@ -155,9 +155,9 @@
           </div>
         </section>
 
-        <!-- VIEW 2: CALENDAR -->
-        <section id="view-calendar" class="view view-scroll" aria-label="達成カレンダー">
-          <!-- Moved Quick Bar (TARGET / TODAY / STREAK) -->
+        <!-- VIEW 2: CALENDAR (Single-screen, no scroll) -->
+        <section id="view-calendar" class="view view-calendar-fit" aria-label="達成カレンダー">
+          <!-- Compact 1-row Stats & Target Bar -->
           <div class="comic-panel quick-bar">
             <button id="quick-target-btn" class="quick-target-btn" type="button" aria-label="目標回数を変更">
               <span class="quick-label">TARGET</span>
@@ -165,31 +165,22 @@
             </button>
             <div class="quick-divider"></div>
             <div class="quick-stat">
-              <span class="quick-label">TODAY</span>
-              <strong id="today-total-reps" class="quick-val">0<small>回</small></strong>
+              <span class="quick-label">MONTH</span>
+              <strong id="cal-month-reps" class="quick-val">0</strong>
+            </div>
+            <div class="quick-divider"></div>
+            <div class="quick-stat">
+              <span class="quick-label">DAYS</span>
+              <strong id="cal-month-days" class="quick-val">0<small>日</small></strong>
             </div>
             <div class="quick-divider"></div>
             <div class="quick-stat">
               <span class="quick-label">STREAK</span>
-              <strong id="streak-days" class="quick-val">0<small>日</small></strong>
-            </div>
-          </div>
-          <div class="calendar-summary-grid">
-            <div class="comic-panel summary-tile tile-yellow">
-              <span class="summary-label">MONTH REPS</span>
-              <strong id="cal-month-reps" class="summary-num">0</strong>
-            </div>
-            <div class="comic-panel summary-tile tile-cyan">
-              <span class="summary-label">DAYS</span>
-              <strong id="cal-month-days" class="summary-num">0<small>日</small></strong>
-            </div>
-            <div class="comic-panel summary-tile tile-red">
-              <span class="summary-label">STREAK</span>
-              <strong id="cal-streak" class="summary-num">0<small>日</small></strong>
+              <strong id="cal-streak" class="quick-val">0<small>日</small></strong>
             </div>
           </div>
 
-          <div class="comic-panel calendar-card">
+          <div class="comic-panel calendar-card calendar-card-fit">
             <div class="calendar-header">
               <button id="cal-prev-btn" class="icon-btn" type="button" aria-label="前の月">‹</button>
               <div class="calendar-month-wrap">
@@ -209,16 +200,7 @@
               <span>SAT</span>
             </div>
 
-            <div id="calendar-grid" class="calendar-grid" role="grid"></div>
-          </div>
-
-          <!-- Selected Day Detail -->
-          <div class="comic-panel day-detail-card">
-            <div class="day-detail-header">
-              <h3 id="selected-date-label" class="day-detail-title">TODAY'S LOG</h3>
-              <span id="selected-date-total" class="day-detail-badge">0 REPS</span>
-            </div>
-            <div id="day-records-list" class="day-records-list"></div>
+            <div id="calendar-grid" class="calendar-grid calendar-grid-fit" role="grid"></div>
           </div>
         </section>
 
@@ -397,6 +379,18 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Day Detail Modal (Opened when tapping a calendar date) -->
+    <div id="day-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="selected-date-label">
+      <div class="comic-panel modal-card day-detail-modal-card">
+        <button id="day-detail-close" class="modal-close-btn" type="button" aria-label="閉じる">✕</button>
+        <div class="day-detail-header">
+          <h3 id="selected-date-label" class="day-detail-title">TODAY'S LOG</h3>
+          <span id="selected-date-total" class="day-detail-badge">0 REPS</span>
+        </div>
+        <div id="day-records-list" class="day-records-list"></div>
       </div>
     </div>
 

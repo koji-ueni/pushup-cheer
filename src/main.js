@@ -34,6 +34,7 @@ const state = {
   calMonth: new Date().getMonth(),
   selectedDate: formatDateKey(new Date()),
   activePhotoRecordId: null,
+  trainerId: 'iron',
 };
 
 // ---------- DOM ----------
@@ -117,6 +118,8 @@ const el = {
   selectedDateLabel: document.getElementById('selected-date-label'),
   selectedDateTotal: document.getElementById('selected-date-total'),
   dayRecordsList: document.getElementById('day-records-list'),
+  dayDetailModal: document.getElementById('day-detail-modal'),
+  dayDetailClose: document.getElementById('day-detail-close'),
 
   // Achievement Modal
   achieveModal: document.getElementById('achievement-modal'),
@@ -186,7 +189,7 @@ function handleRepIncrement() {
   updateCounterUI(true);
 
   const lang = getLang();
-  const msg = getCheerMessage(state.count, state.target, lang);
+  const msg = getCheerMessage(state.count, state.target, lang, state.trainerId);
 
   if (state.count === state.target && !state.goalReachedInSet) {
     state.goalReachedInSet = true;
@@ -600,9 +603,13 @@ async function refreshRecordsAndUI() {
   const repUnit = t('repUnit');
   const dayUnit = t('dayUnit');
 
-  // Today strip (in Calendar)
-  el.todayTotalReps.innerHTML = `${stats.todayReps}<small>${repUnit}</small>`;
-  el.streakDays.innerHTML = `${stats.streak}<small>${dayUnit}</small>`;
+  // Today strip (optional)
+  if (el.todayTotalReps) {
+    el.todayTotalReps.innerHTML = `${stats.todayReps}<small>${repUnit}</small>`;
+  }
+  if (el.streakDays) {
+    el.streakDays.innerHTML = `${stats.streak}<small>${dayUnit}</small>`;
+  }
   if (el.monthTotalReps) {
     el.monthTotalReps.innerHTML = `${stats.monthReps}<small>${repUnit}</small>`;
   }
@@ -642,8 +649,20 @@ function renderCalendar(byDate) {
     btn.type = 'button';
     btn.className = 'cal-cell';
     if (dateKey === todayKey) btn.classList.add('today');
-    if (dateKey === state.selectedDate) btn.classList.add('selected');
     if (totalReps > 0) btn.classList.add('has-record');
+
+    // Show latest photo thumbnail directly inside the calendar cell
+    if (dayRecords.length > 0 && dayRecords[0].photoDataUrl) {
+      const thumb = document.createElement('img');
+      thumb.className = 'cal-cell-thumb';
+      thumb.src = dayRecords[0].photoDataUrl;
+      thumb.alt = `${dateKey}`;
+      btn.appendChild(thumb);
+
+      const scrim = document.createElement('span');
+      scrim.className = 'cal-cell-scrim';
+      btn.appendChild(scrim);
+    }
 
     const num = document.createElement('span');
     num.className = 'cal-day-num';
@@ -659,8 +678,8 @@ function renderCalendar(byDate) {
 
     btn.addEventListener('click', () => {
       state.selectedDate = dateKey;
-      renderCalendar(byDate);
       renderDayRecords(byDate);
+      el.dayDetailModal.classList.remove('hidden');
     });
 
     el.calendarGrid.appendChild(btn);
@@ -911,6 +930,15 @@ function bindEvents() {
     showCheer('次のセット開始！ファイト！');
   });
 
+  // Day Detail Modal
+  el.dayDetailClose.addEventListener('click', () => {
+    el.dayDetailModal.classList.add('hidden');
+  });
+
+  el.dayDetailModal.addEventListener('click', (e) => {
+    if (e.target === el.dayDetailModal) el.dayDetailModal.classList.add('hidden');
+  });
+
   // Photo Lightbox Modal
   el.photoModalClose.addEventListener('click', () => {
     el.photoModal.classList.add('hidden');
@@ -938,6 +966,7 @@ const TRAINER_AVATARS = {
 
 function setTrainer(id) {
   const validId = TRAINER_AVATARS[id] ? id : 'iron';
+  state.trainerId = validId;
   if (el.trainerAvatarImg) {
     el.trainerAvatarImg.src = TRAINER_AVATARS[validId];
   }
