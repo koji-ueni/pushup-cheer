@@ -42,7 +42,11 @@ const el = {
   soundIconSlot: document.getElementById('sound-icon-slot'),
   settingsToggleBtn: document.getElementById('settings-toggle-btn'),
   settingsIconSlot: document.getElementById('settings-icon-slot'),
-  settingsPanel: document.getElementById('settings-panel'),
+  settingsModal: document.getElementById('settings-modal'),
+  settingsModalClose: document.getElementById('settings-modal-close'),
+  settingsDoneBtn: document.getElementById('settings-done-btn'),
+  quickTargetBtn: document.getElementById('quick-target-btn'),
+  quickTargetValue: document.getElementById('quick-target-value'),
   sensitivitySlider: document.getElementById('sensitivity-slider'),
   sensitivityValue: document.getElementById('sensitivity-value'),
   depthThresholdLine: document.getElementById('depth-threshold-line'),
@@ -583,7 +587,9 @@ async function refreshRecordsAndUI() {
   // Today strip
   el.todayTotalReps.innerHTML = `${stats.todayReps}<small>回</small>`;
   el.streakDays.innerHTML = `${stats.streak}<small>日</small>`;
-  el.monthTotalReps.innerHTML = `${stats.monthReps}<small>回</small>`;
+  if (el.monthTotalReps) {
+    el.monthTotalReps.innerHTML = `${stats.monthReps}<small>回</small>`;
+  }
 
   // Calendar summary
   el.calMonthReps.textContent = String(stats.monthReps);
@@ -728,10 +734,21 @@ function setTarget(val) {
   const clamped = Math.max(1, Math.min(200, Number(val) || 10));
   state.target = clamped;
   el.targetInput.value = String(clamped);
+  if (el.quickTargetValue) {
+    el.quickTargetValue.innerHTML = `${clamped}<small>回</small>`;
+  }
   el.presetChips.forEach((chip) => {
     chip.classList.toggle('active', Number(chip.dataset.target) === clamped);
   });
   updateCounterUI(false);
+}
+
+function openSettingsModal() {
+  el.settingsModal.classList.remove('hidden');
+}
+
+function closeSettingsModal() {
+  el.settingsModal.classList.add('hidden');
 }
 
 // ---------- Event Listeners ----------
@@ -746,8 +763,12 @@ function bindEvents() {
     renderIcon(el.soundIconSlot, sound.enabled ? Volume2 : VolumeX, 19);
   });
 
-  el.settingsToggleBtn.addEventListener('click', () => {
-    el.settingsPanel.classList.toggle('hidden');
+  el.settingsToggleBtn.addEventListener('click', openSettingsModal);
+  el.quickTargetBtn.addEventListener('click', openSettingsModal);
+  el.settingsModalClose.addEventListener('click', closeSettingsModal);
+  el.settingsDoneBtn.addEventListener('click', closeSettingsModal);
+  el.settingsModal.addEventListener('click', (e) => {
+    if (e.target === el.settingsModal) closeSettingsModal();
   });
 
   el.sensitivitySlider.addEventListener('input', (e) => {
@@ -855,3 +876,9 @@ initIcons();
 bindEvents();
 setTarget(10);
 refreshRecordsAndUI();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffd60a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PUSH-UP!" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -11,7 +17,7 @@
     <title>PUSH-UP CHEER | 腕立て伏せ応援＆記録アプリ</title>
     <meta
       name="description"
-      content="顔枠の大きさ変化で腕立て伏せを自動カウントし、目標達成の瞬間に頑張っている顔を撮影・カレンダーに記録するスタイリッシュ・アメコミ調の筋トレ応援Webアプリ。"
+      content="顔枠の大きさ変化で腕立て伏せを自動カウントし、目標達成の瞬間に頑張っている顔を撮影・カレンダーに記録するスタイリッシュ・アメコミ調の筋トレ応援PWA。"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,8 +49,8 @@
             id="settings-toggle-btn"
             class="icon-btn"
             type="button"
-            aria-label="感度設定"
-            title="感度設定"
+            aria-label="目標回数と感度設定"
+            title="目標・感度設定"
           >
             <span id="settings-icon-slot"></span>
           </button>
@@ -52,17 +58,17 @@
       </header>
 
       <!-- Main Content -->
-      <main class="main-content">
-        <!-- VIEW 1: WORKOUT -->
-        <section id="view-workout" class="view active" aria-label="腕立て伏せトレーニング">
-          <!-- Camera Stage -->
+      <main class="main-content" id="main-content">
+        <!-- VIEW 1: WORKOUT (No-scroll single viewport) -->
+        <section id="view-workout" class="view view-workout active" aria-label="腕立て伏せトレーニング">
+          <!-- Camera Stage (fills remaining height) -->
           <div class="comic-panel camera-card">
             <div class="camera-viewport" id="camera-viewport">
               <video id="camera-video" playsinline autoplay muted></video>
               <canvas id="overlay-canvas"></canvas>
               <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
 
-              <!-- Clean Idle Overlay (No clutter!) -->
+              <!-- Clean Idle Overlay -->
               <div id="camera-idle-overlay" class="camera-idle-overlay">
                 <div class="halftone-bg" aria-hidden="true"></div>
                 <div class="idle-stage">
@@ -138,78 +144,27 @@
             </div>
           </div>
 
-          <!-- Compact Goal Selector -->
-          <div class="comic-panel control-panel">
-            <div class="panel-row">
-              <h2 class="panel-title">TARGET</h2>
-              <div class="target-stepper">
-                <button id="target-minus-btn" class="stepper-btn" type="button" aria-label="目標を1減らす">−</button>
-                <input
-                  id="target-input"
-                  class="target-input"
-                  type="number"
-                  min="1"
-                  max="200"
-                  value="10"
-                  aria-label="目標回数"
-                />
-                <button id="target-plus-btn" class="stepper-btn" type="button" aria-label="目標を1増やす">+</button>
-              </div>
+          <!-- Compact 1-row Quick Bar (Tap TARGET to open settings) -->
+          <div class="comic-panel quick-bar">
+            <button id="quick-target-btn" class="quick-target-btn" type="button" aria-label="目標回数を変更">
+              <span class="quick-label">TARGET</span>
+              <strong id="quick-target-value" class="quick-val">10<small>回</small></strong>
+            </button>
+            <div class="quick-divider"></div>
+            <div class="quick-stat">
+              <span class="quick-label">TODAY</span>
+              <strong id="today-total-reps" class="quick-val">0<small>回</small></strong>
             </div>
-
-            <div class="preset-chips" role="group" aria-label="目標回数のプリセット">
-              <button class="chip" type="button" data-target="5">5</button>
-              <button class="chip active" type="button" data-target="10">10</button>
-              <button class="chip" type="button" data-target="15">15</button>
-              <button class="chip" type="button" data-target="20">20</button>
-              <button class="chip" type="button" data-target="30">30</button>
-            </div>
-          </div>
-
-          <!-- Sensitivity Drawer (Hidden by default) -->
-          <div id="settings-panel" class="comic-panel control-panel settings-panel hidden">
-            <div class="panel-row">
-              <h2 class="panel-title">SENSITIVITY</h2>
-              <span id="sensitivity-value" class="badge-value">1.30x</span>
-            </div>
-            <input
-              id="sensitivity-slider"
-              class="range-slider"
-              type="range"
-              min="1.15"
-              max="1.65"
-              step="0.05"
-              value="1.30"
-              aria-label="下がり検知の感度"
-            />
-            <div class="range-labels">
-              <span>EASY (1.15x)</span>
-              <span>NORMAL (1.30x)</span>
-              <span>DEEP (1.65x)</span>
-            </div>
-          </div>
-
-          <!-- Compact Today Stats Strip -->
-          <div class="comic-panel today-strip">
-            <div class="today-stat">
-              <span class="today-stat-label">TODAY</span>
-              <strong id="today-total-reps" class="today-stat-value">0<small>回</small></strong>
-            </div>
-            <div class="today-stat-divider"></div>
-            <div class="today-stat">
-              <span class="today-stat-label">STREAK</span>
-              <strong id="streak-days" class="today-stat-value">0<small>日</small></strong>
-            </div>
-            <div class="today-stat-divider"></div>
-            <div class="today-stat">
-              <span class="today-stat-label">MONTH</span>
-              <strong id="month-total-reps" class="today-stat-value">0<small>回</small></strong>
+            <div class="quick-divider"></div>
+            <div class="quick-stat">
+              <span class="quick-label">STREAK</span>
+              <strong id="streak-days" class="quick-val">0<small>日</small></strong>
             </div>
           </div>
         </section>
 
         <!-- VIEW 2: CALENDAR -->
-        <section id="view-calendar" class="view" aria-label="達成カレンダー">
+        <section id="view-calendar" class="view view-scroll" aria-label="達成カレンダー">
           <div class="calendar-summary-grid">
             <div class="comic-panel summary-tile tile-yellow">
               <span class="summary-label">MONTH REPS</span>
@@ -259,7 +214,7 @@
         </section>
 
         <!-- VIEW 3: HELP -->
-        <section id="view-help" class="view" aria-label="使い方ヘルプ">
+        <section id="view-help" class="view view-scroll" aria-label="使い方ヘルプ">
           <div class="comic-panel help-hero">
             <span class="help-kicker">HOW TO PLAY</span>
             <h2 class="help-hero-title">腕立て伏せガイド</h2>
@@ -299,9 +254,9 @@
           <article class="comic-panel help-step">
             <div class="help-step-num">04</div>
             <div class="help-step-body">
-              <h3>うまく反応しないときは？</h3>
+              <h3>目標回数・感度の変更</h3>
               <p>
-                右上のスライダーアイコン（感度設定）から判定の深さを調整できます。姿勢を変えたときはカメラ画面右上の
+                右上の設定ボタン（または下の <strong>TARGET</strong>）から目標回数と下がり判定の感度をいつでも変更できます。姿勢を変えたときはカメラ画面の
                 <strong>RESET</strong> ボタンで基準距離を再測定してください。
               </p>
             </div>
@@ -324,6 +279,69 @@
           <span>HELP</span>
         </button>
       </nav>
+    </div>
+
+    <!-- Settings Modal (Target & Sensitivity) -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="comic-panel modal-card settings-modal-card">
+        <button id="settings-modal-close" class="modal-close-btn" type="button" aria-label="閉じる">✕</button>
+        <div class="settings-modal-head">
+          <span class="help-kicker">SETTINGS</span>
+          <h2 id="settings-modal-title" class="settings-modal-title">カウント・感度設定</h2>
+        </div>
+
+        <div class="settings-section">
+          <div class="panel-row">
+            <h3 class="panel-title">TARGET</h3>
+            <div class="target-stepper">
+              <button id="target-minus-btn" class="stepper-btn" type="button" aria-label="目標を1減らす">−</button>
+              <input
+                id="target-input"
+                class="target-input"
+                type="number"
+                min="1"
+                max="200"
+                value="10"
+                aria-label="目標回数"
+              />
+              <button id="target-plus-btn" class="stepper-btn" type="button" aria-label="目標を1増やす">+</button>
+            </div>
+          </div>
+          <div class="preset-chips" role="group" aria-label="目標回数のプリセット">
+            <button class="chip" type="button" data-target="5">5</button>
+            <button class="chip active" type="button" data-target="10">10</button>
+            <button class="chip" type="button" data-target="15">15</button>
+            <button class="chip" type="button" data-target="20">20</button>
+            <button class="chip" type="button" data-target="30">30</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="panel-row">
+            <h3 class="panel-title">SENSITIVITY</h3>
+            <span id="sensitivity-value" class="badge-value">1.30x</span>
+          </div>
+          <input
+            id="sensitivity-slider"
+            class="range-slider"
+            type="range"
+            min="1.15"
+            max="1.65"
+            step="0.05"
+            value="1.30"
+            aria-label="下がり検知の感度"
+          />
+          <div class="range-labels">
+            <span>EASY (1.15x)</span>
+            <span>NORMAL (1.30x)</span>
+            <span>DEEP (1.65x)</span>
+          </div>
+        </div>
+
+        <button id="settings-done-btn" class="btn btn-primary btn-lg" type="button" style="width: 100%; margin-top: 8px;">
+          OK!
+        </button>
+      </div>
     </div>
 
     <!-- Achievement Modal -->

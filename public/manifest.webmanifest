@@ -1,0 +1,25 @@
+{
+  "name": "PUSH-UP CHEER | 腕立て伏せ応援アプリ",
+  "short_name": "PUSH-UP!",
+  "description": "スマホを顔の下に置くだけ。顔枠の変化で腕立て伏せを自動カウント＆目標達成の顔を撮影してカレンダーに記録。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7ee",
+  "theme_color": "#ffd60a",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

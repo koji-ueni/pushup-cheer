@@ -44,14 +44,14 @@ input {
   display: none !important;
 }
 
-/* App Shell */
+/* App Shell: fixed to 100dvh */
 .app-shell {
   max-width: 520px;
   margin: 0 auto;
-  min-height: 100dvh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  overflow: hidden;
 }
 
 /* Comic Panel Base */
@@ -64,12 +64,11 @@ input {
 
 /* Header */
 .app-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px 10px;
-  position: sticky;
-  top: 0;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
   z-index: 20;
   background: var(--yellow);
   border-bottom: var(--border-w) solid var(--ink);
@@ -141,21 +140,45 @@ input {
 /* Main Content */
 .main-content {
   flex: 1;
-  padding: 14px 14px 20px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .view {
   display: none;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .view.active {
   display: flex;
 }
 
-/* Camera Card */
+/* Train view: strictly 1 screen, no scroll */
+.view-workout {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+/* Calendar & Help views: scrollable inside main-content */
+.view-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 14px 24px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Camera Card: fills available height */
 .camera-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   padding: 0;
 }
@@ -163,8 +186,8 @@ input {
 .camera-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  max-height: 60dvh;
+  flex: 1;
+  min-height: 0;
   background: #141417;
   overflow: hidden;
 }
@@ -1037,14 +1060,93 @@ input {
   color: var(--ink-soft);
 }
 
+/* Quick Bar (1-row compact bar below camera) */
+.quick-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 8px 6px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.quick-target-btn {
+  border: 2px solid var(--yellow);
+  background: rgba(255, 214, 10, 0.14);
+  color: #fff;
+  border-radius: 4px;
+  padding: 4px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.quick-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px;
+}
+
+.quick-label {
+  font-family: var(--font-comic);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--yellow);
+  line-height: 1;
+}
+
+.quick-val {
+  font-family: var(--font-comic);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+.quick-val small {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  margin-left: 2px;
+}
+
+.quick-divider {
+  width: 2px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Settings Modal */
+.settings-modal-card {
+  text-align: left;
+  padding-top: 22px;
+}
+
+.settings-modal-head {
+  margin-bottom: 16px;
+}
+
+.settings-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 2px dashed rgba(17, 17, 17, 0.15);
+}
+
 /* Bottom Navigation (3 Tabs) */
 .bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  flex-shrink: 0;
   width: 100%;
-  max-width: 520px;
   background: #fff;
   border-top: var(--border-w) solid var(--ink);
   display: grid;
