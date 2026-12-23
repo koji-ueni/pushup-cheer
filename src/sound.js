@@ -87,12 +87,12 @@ class SoundEngine {
     });
   }
 
-  speak(text) {
+  speak(text, lang = 'ja') {
     if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'ja-JP';
+      utter.lang = lang === 'en' ? 'en-US' : 'ja-JP';
       utter.rate = 1.12;
       utter.pitch = 1.05;
       window.speechSynthesis.speak(utter);
@@ -104,7 +104,24 @@ class SoundEngine {
 
 export const sound = new SoundEngine();
 
-export function getCheerMessage(count, target) {
+export function getCheerMessage(count, target, lang = 'ja') {
+  if (lang === 'en') {
+    if (count >= target) return 'MISSION CLEAR! YOU CRUSHED IT!';
+    const remaining = target - count;
+    if (remaining === 1) return 'LAST ONE! GIVE IT ALL!';
+    if (remaining === 2) return '2 MORE! KEEP PUSHING!';
+    if (remaining === 3) return '3 TO GO! YOU GOT THIS!';
+    if (count === Math.ceil(target / 2) && target >= 6) return 'HALFWAY THERE! GREAT PACE!';
+    const pool = [
+      'AWESOME! SOLID FORM!',
+      'BOOM! KEEP GOING!',
+      'BEAST MODE! NICE REP!',
+      'POW! STRONG PUSH!',
+      'UNSTOPPABLE! GREAT WORK!',
+    ];
+    return pool[(count - 1) % pool.length];
+  }
+
   if (count >= target) {
     return '目標達成！最高の頑張りだ！';
   }

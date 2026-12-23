@@ -17,6 +17,7 @@ import {
   saveWorkoutRecord,
 } from './db.js';
 import { getCheerMessage, sound } from './sound.js';
+import { getLang, t, toggleLang } from './i18n.js';
 
 // ---------- State ----------
 const state = {
@@ -38,6 +39,7 @@ const state = {
 // ---------- DOM ----------
 const el = {
   // Header
+  langToggleBtn: document.getElementById('lang-toggle-btn'),
   soundToggleBtn: document.getElementById('sound-toggle-btn'),
   soundIconSlot: document.getElementById('sound-icon-slot'),
   settingsToggleBtn: document.getElementById('settings-toggle-btn'),
@@ -179,22 +181,26 @@ function handleRepIncrement() {
   state.count += 1;
   updateCounterUI(true);
 
-  const msg = getCheerMessage(state.count, state.target);
+  const lang = getLang();
+  const msg = getCheerMessage(state.count, state.target, lang);
 
   if (state.count === state.target && !state.goalReachedInSet) {
     state.goalReachedInSet = true;
     showCheer(msg, 3000);
     sound.playShutter();
     setTimeout(() => sound.playFanfare(), 160);
-    sound.speak(`${state.count}回！目標達成！最高の頑張りだ！`);
+    sound.speak(
+      lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！目標達成！最高の頑張りだ！`,
+      lang
+    );
     captureAndSaveAchievement(msg);
   } else {
     sound.playRepCount();
     if (shouldShowCheer(state.count, state.target)) {
       showCheer(msg, 2200);
-      sound.speak(`${state.count}回！${msg}`);
+      sound.speak(lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`, lang);
     } else {
-      sound.speak(`${state.count}`);
+      sound.speak(`${state.count}`, lang);
     }
   }
 }
@@ -537,14 +543,14 @@ function capturePhotoWithStamp(reps, target) {
   c.font = '600 18px "Noto Sans JP", sans-serif';
   c.fillStyle = 'rgba(255,255,255,0.85)';
   c.textAlign = 'right';
-  c.fillText(`目標 ${target}回 達成`, w - 24, h - 54);
+  c.fillText(t('stampGoal', target), w - 24, h - 54);
   c.font = '500 15px Outfit, sans-serif';
   c.fillText(dateStr, w - 24, h - 28);
 
   return cap.toDataURL('image/jpeg', 0.88);
 }
 
-async function captureAndSaveAchievement(cheerNote = '目標達成！') {
+async function captureAndSaveAchievement(cheerNote = '') {
   // Flash effect
   el.flashOverlay.classList.add('flash');
   setTimeout(() => el.flashOverlay.classList.remove('flash'), 120);
@@ -556,15 +562,15 @@ async function captureAndSaveAchievement(cheerNote = '目標達成！') {
     reps,
     target: state.target,
     photoDataUrl,
-    cheerNote,
+    cheerNote: cheerNote || t('achieveTitleGoal'),
   });
 
   await refreshRecordsAndUI();
 
   // Show achievement modal
   el.achieveTitle.textContent =
-    reps >= state.target ? '目標達成おめでとう！' : `${reps}回の記録を保存しました！`;
-  el.achieveSubtitle.textContent = `${reps}回の腕立て伏せをやり切りました`;
+    reps >= state.target ? t('achieveTitleGoal') : t('achieveTitleSaved', reps);
+  el.achieveSubtitle.textContent = t('achieveSubtitle', reps);
   el.capturedPhotoImg.src = photoDataUrl;
   el.achieveDownloadLink.href = photoDataUrl;
   el.achieveDownloadLink.download = `pushup-${formatDateKey()}-${reps}reps.jpg`;
@@ -576,17 +582,20 @@ async function refreshRecordsAndUI() {
   state.records = await getAllWorkouts();
   const stats = computeStats(state.records, state.calYear, state.calMonth);
 
-  // Today strip
-  el.todayTotalReps.innerHTML = `${stats.todayReps}<small>回</small>`;
-  el.streakDays.innerHTML = `${stats.streak}<small>日</small>`;
+  const repUnit = t('repUnit');
+  const dayUnit = t('dayUnit');
+
+  // Today strip (in Calendar)
+  el.todayTotalReps.innerHTML = `${stats.todayReps}<small>${repUnit}</small>`;
+  el.streakDays.innerHTML = `${stats.streak}<small>${dayUnit}</small>`;
   if (el.monthTotalReps) {
-    el.monthTotalReps.innerHTML = `${stats.monthReps}<small>回</small>`;
+    el.monthTotalReps.innerHTML = `${stats.monthReps}<small>${repUnit}</small>`;
   }
 
   // Calendar summary
   el.calMonthReps.textContent = String(stats.monthReps);
-  el.calMonthDays.innerHTML = `${stats.monthDaysCount}<small>日</small>`;
-  el.calStreak.innerHTML = `${stats.streak}<small>日</small>`;
+  el.calMonthDays.innerHTML = `${stats.monthDaysCount}<small>${dayUnit}</small>`;
+  el.calStreak.innerHTML = `${stats.streak}<small>${dayUnit}</small>`;
 
   renderCalendar(stats.byDate);
   renderDayRecords(stats.byDate);
@@ -595,7 +604,7 @@ async function refreshRecordsAndUI() {
 function renderCalendar(byDate) {
   const year = state.calYear;
   const month = state.calMonth;
-  el.calMonthLabel.textContent = `${year}年 ${month + 1}月`;
+  el.calMonthLabel.textContent = t('monthLabel', year, month + 1);
 
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -650,16 +659,16 @@ function renderDayRecords(byDate) {
   const [y, m, d] = state.selectedDate.split('-');
   el.selectedDateLabel.textContent =
     state.selectedDate === formatDateKey(new Date())
-      ? `今日（${Number(m)}/${Number(d)}）の記録`
-      : `${y}年${Number(m)}月${Number(d)}日の記録`;
-  el.selectedDateTotal.textContent = `合計 ${totalReps}回`;
+      ? t('todayLogLabel', Number(m), Number(d))
+      : t('dateLogLabel', y, Number(m), Number(d));
+  el.selectedDateTotal.textContent = t('totalRepsBadge', totalReps);
 
   el.dayRecordsList.innerHTML = '';
 
   if (records.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-records';
-    empty.textContent = 'この日の記録はまだありません。腕立て伏せを達成すると写真付きで残ります。';
+    empty.textContent = t('emptyRecords');
     el.dayRecordsList.appendChild(empty);
     return;
   }
@@ -671,20 +680,19 @@ function renderDayRecords(byDate) {
     const img = document.createElement('img');
     img.className = 'record-thumb';
     img.src = rec.photoDataUrl;
-    img.alt = `${rec.reps}回達成時の写真`;
+    img.alt = `${rec.reps} reps`;
 
     const info = document.createElement('div');
     info.className = 'record-info';
 
-    const t = new Date(rec.timestamp);
-    const timeStr = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(
-      2,
-      '0'
-    )}`;
+    const tDate = new Date(rec.timestamp);
+    const timeStr = `${String(tDate.getHours()).padStart(2, '0')}:${String(
+      tDate.getMinutes()
+    ).padStart(2, '0')}`;
 
     info.innerHTML = `
-      <div class="record-reps">${rec.reps}回 <small style="font-size:12px;color:#71717a;">/ 目標${rec.target}回</small></div>
-      <div class="record-meta">${timeStr} 達成</div>
+      <div class="record-reps">${t('recordRepsLine', rec.reps, rec.target)}</div>
+      <div class="record-meta">${t('recordTimeLine', timeStr)}</div>
       ${rec.cheerNote ? `<div class="record-note">${rec.cheerNote}</div>` : ''}
     `;
 
@@ -697,14 +705,52 @@ function renderDayRecords(byDate) {
 function openPhotoModal(rec) {
   state.activePhotoRecordId = rec.id;
   el.photoModalImg.src = rec.photoDataUrl;
-  el.photoModalReps.textContent = `${rec.reps}回達成（目標 ${rec.target}回）`;
-  const t = new Date(rec.timestamp);
+  el.photoModalReps.textContent = t('photoModalReps', rec.reps, rec.target);
+  const tDate = new Date(rec.timestamp);
   el.photoModalTime.textContent = `${rec.date.replaceAll('-', '/')} ${String(
-    t.getHours()
-  ).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    tDate.getHours()
+  ).padStart(2, '0')}:${String(tDate.getMinutes()).padStart(2, '0')}`;
   el.photoModalDownload.href = rec.photoDataUrl;
   el.photoModalDownload.download = `pushup-${rec.date}-${rec.reps}reps.jpg`;
   el.photoModal.classList.remove('hidden');
+}
+
+function applyLanguage() {
+  el.langToggleBtn.textContent = t('langToggleLabel');
+
+  // Start camera button label
+  const camSpan = el.startCameraBtn.querySelector('span:last-child');
+  if (camSpan) camSpan.textContent = t('startCamera');
+  el.startDemoBtn.textContent = t('demoMode');
+
+  // Quick target unit
+  if (el.quickTargetValue) {
+    el.quickTargetValue.innerHTML = `${state.target}<small>${t('repUnit')}</small>`;
+  }
+
+  // Settings & Modals
+  const settingsTitle = document.getElementById('settings-modal-title');
+  if (settingsTitle) settingsTitle.textContent = t('settingsTitle');
+  el.achieveSaveCalendarBtn.textContent = t('viewInCalendar');
+  el.achieveDownloadLink.textContent = t('savePhoto');
+  el.achieveContinueBtn.textContent = t('anotherSet');
+  el.photoModalDownload.textContent = t('saveBtn');
+  el.photoModalDelete.textContent = t('deleteBtn');
+
+  // Help view
+  const helpTitle = document.querySelector('.help-hero-title');
+  if (helpTitle) helpTitle.textContent = t('helpTitle');
+  const steps = t('helpSteps');
+  const stepEls = document.querySelectorAll('#view-help .help-step-body');
+  stepEls.forEach((node, idx) => {
+    if (!steps[idx]) return;
+    const h3 = node.querySelector('h3');
+    const p = node.querySelector('p');
+    if (h3) h3.textContent = steps[idx].title;
+    if (p) p.textContent = steps[idx].body;
+  });
+
+  refreshRecordsAndUI();
 }
 
 // ---------- Navigation & Target ----------
@@ -745,6 +791,11 @@ function closeSettingsModal() {
 
 // ---------- Event Listeners ----------
 function bindEvents() {
+  el.langToggleBtn.addEventListener('click', () => {
+    toggleLang();
+    applyLanguage();
+  });
+
   el.navWorkout.addEventListener('click', () => switchView('workout'));
   el.navCalendar.addEventListener('click', () => switchView('calendar'));
   el.navHelp.addEventListener('click', () => switchView('help'));
@@ -867,7 +918,7 @@ function bindEvents() {
 initIcons();
 bindEvents();
 setTarget(10);
-refreshRecordsAndUI();
+applyLanguage();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

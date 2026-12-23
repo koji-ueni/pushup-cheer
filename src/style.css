@@ -137,6 +137,13 @@ input {
   color: #71717a;
 }
 
+.lang-btn {
+  font-family: var(--font-comic);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  background: var(--cyan);
+}
+
 /* Main Content */
 .main-content {
   flex: 1;
