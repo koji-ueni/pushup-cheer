@@ -914,7 +914,9 @@ function openPhotoModal(rec) {
   state.activePhotoDataUrl = rec.photoDataUrl;
   state.activePhotoReps = rec.reps;
   el.photoModalImg.src = rec.photoDataUrl;
-  el.photoModalReps.textContent = t('photoModalReps', rec.reps, rec.target);
+  if (el.photoModalReps) {
+    el.photoModalReps.textContent = t('photoModalReps', rec.reps, rec.target);
+  }
   const tDate = new Date(rec.timestamp);
   el.photoModalTime.textContent = `${rec.date.replaceAll('-', '/')} ${String(
     tDate.getHours()
