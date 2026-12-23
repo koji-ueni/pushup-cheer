@@ -273,7 +273,7 @@ function updateLiveStatus(_phase, ratio) {
 async function startCameraMode() {
   try {
     el.startCameraBtn.disabled = true;
-    el.startCameraBtn.textContent = 'カメラ＆顔認識を準備中…';
+    el.startCameraBtn.textContent = t('preparingCamera');
 
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -294,16 +294,14 @@ async function startCameraMode() {
     loopCamera();
   } catch (err) {
     console.error('Camera start failed:', err);
-    alert(
-      'カメラを起動できませんでした。カメラの許可を確認するか、「カメラなしで動作デモを試す」をお使いください。'
-    );
+    alert(t('cameraError'));
   } finally {
     el.startCameraBtn.disabled = false;
     el.startCameraBtn.innerHTML = '';
     const iconSpan = document.createElement('span');
     renderIcon(iconSpan, Camera, 19);
     const labelSpan = document.createElement('span');
-    labelSpan.textContent = 'カメラを起動して開始';
+    labelSpan.textContent = t('startCamera');
     el.startCameraBtn.append(iconSpan, labelSpan);
   }
 }
@@ -872,7 +870,7 @@ function bindEvents() {
 
   el.recalibrateBtn.addEventListener('click', () => {
     tracker.recalibrate();
-    showCheer('基準をリセットしました！腕を伸ばしてキープ');
+    showCheer(t('recalibrated'));
   });
 
   el.demoRepBtn.addEventListener('click', () => {
@@ -884,11 +882,6 @@ function bindEvents() {
       }
     }
     state.demoAnim = { startTime: performance.now(), duration: 950 };
-  });
-
-  el.manualCaptureBtn.addEventListener('click', () => {
-    sound.playShutter();
-    captureAndSaveAchievement('ナイスチャレンジ！');
   });
 
   el.targetMinusBtn.addEventListener('click', () => setTarget(state.target - 1));
@@ -925,13 +918,16 @@ function bindEvents() {
     refreshRecordsAndUI();
   });
 
-  // Achievement Modal
-  el.achieveModalClose.addEventListener('click', () => {
+  // Achievement Modal (closing returns to camera-start idle state)
+  const closeAchieveToIdle = () => {
     el.achieveModal.classList.add('hidden');
-  });
+    stopActiveMode();
+  };
+
+  el.achieveModalClose.addEventListener('click', closeAchieveToIdle);
 
   el.achieveModal.addEventListener('click', (e) => {
-    if (e.target === el.achieveModal) el.achieveModal.classList.add('hidden');
+    if (e.target === el.achieveModal) closeAchieveToIdle();
   });
 
   el.achieveSaveCalendarBtn.addEventListener('click', () => {

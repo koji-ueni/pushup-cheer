@@ -28,6 +28,7 @@ const DICT = {
     recordTimeLine: (time) => `${time} 達成`,
     photoModalReps: (reps, target) => `${reps}回達成（目標 ${target}回）`,
     stampGoal: (target) => `目標 ${target}回 達成`,
+    recalibrated: '基準をリセット！腕を伸ばしてキープ！',
     manualNote: 'ナイスチャレンジ！',
     helpTitle: '腕立て伏せガイド',
     helpSteps: [
@@ -82,6 +83,7 @@ const DICT = {
     recordTimeLine: (time) => `Completed at ${time}`,
     photoModalReps: (reps, target) => `${reps} REPS (GOAL ${target})`,
     stampGoal: (target) => `GOAL ${target} REPS CLEAR`,
+    recalibrated: 'CALIBRATION RESET! HOLD UP POSITION!',
     manualNote: 'NICE CHALLENGE!',
     helpTitle: 'PUSH-UP GUIDE',
     helpSteps: [
