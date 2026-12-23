@@ -18,6 +18,7 @@ import {
 } from './db.js';
 import { getCheerMessage, getCheatWarningMessage, getPrepMessage, sound } from './sound.js';
 import { getLang, t, toggleLang } from './i18n.js';
+import { APP_VERSION } from './version.js';
 
 // ---------- State ----------
 const state = {
@@ -213,17 +214,22 @@ function handleRepIncrement() {
     sound.playShutter();
     setTimeout(() => sound.playFanfare(), 160);
     sound.speak(
-      lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！目標達成！最高の頑張りだ！`,
-      lang
+      lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`,
+      lang,
+      state.trainerId
     );
     captureAndSaveAchievement(msg);
   } else {
     sound.playRepCount();
     if (shouldShowCheer(state.count, state.target)) {
       showCheer(msg, 2200);
-      sound.speak(lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`, lang);
+      sound.speak(
+        lang === 'en' ? `${state.count}! ${msg}` : `${state.count}回！${msg}`,
+        lang,
+        state.trainerId
+      );
     } else {
-      sound.speak(`${state.count}`, lang);
+      sound.speak(`${state.count}`, lang, state.trainerId);
     }
   }
 }
@@ -1170,6 +1176,21 @@ function setTrainer(id) {
   el.trainerCards.forEach((card) => {
     card.classList.toggle('active', card.dataset.trainer === validId);
   });
+
+  // Refresh or clear active speech bubble so old trainer's line never lingers
+  sound.stopSpeech();
+  if (state.currentPromptType === 'cheat') {
+    el.cheerText.textContent = getCheatWarningMessage(getLang(), validId);
+  } else if (state.currentPromptType === 'prep') {
+    el.cheerText.textContent = getPrepMessage(getLang(), validId);
+  } else if (el.cheerBubble && !el.cheerBubble.classList.contains('hidden')) {
+    if (cheerTimerId) {
+      clearTimeout(cheerTimerId);
+      cheerTimerId = null;
+    }
+    el.cheerBubble.classList.add('hidden');
+  }
+
   try {
     localStorage.setItem(TRAINER_STORAGE_KEY, validId);
   } catch {
@@ -1179,6 +1200,92 @@ function setTrainer(id) {
 
 el.trainerCards.forEach((card) => {
   card.addEventListener('click', () => setTrainer(card.dataset.trainer));
+});
+
+// ---------- Tutorial Modal (First-run + Settings replay) ----------
+const TUTORIAL_DONE_KEY = 'pushup_cheer_tutorial_done';
+const tutorialModal = document.getElementById('tutorial-modal');
+const tutorialCloseBtn = document.getElementById('tutorial-close-btn');
+const tutorialBadge = document.getElementById('tutorial-badge');
+const tutorialTrainerImg = document.getElementById('tutorial-trainer-img');
+const tutorialTitle = document.getElementById('tutorial-title');
+const tutorialBody = document.getElementById('tutorial-body');
+const tutorialDots = document.querySelectorAll('#tutorial-dots .dot');
+const tutorialPrevBtn = document.getElementById('tutorial-prev-btn');
+const tutorialNextBtn = document.getElementById('tutorial-next-btn');
+const openTutorialBtn = document.getElementById('open-tutorial-btn');
+const appVersionLabel = document.getElementById('app-version-label');
+
+let tutorialStepIndex = 0;
+const TUTORIAL_TRAINER_IMGS = [
+  '/trainers/iron-smile.jpg',
+  '/trainers/thunder-smile.jpg',
+  '/trainers/titan-smile.jpg',
+];
+
+function renderTutorialStep() {
+  const steps = t('tutorialSteps');
+  const step = steps[tutorialStepIndex] || steps[0];
+  tutorialBadge.textContent = step.badge;
+  tutorialTrainerImg.src = TUTORIAL_TRAINER_IMGS[tutorialStepIndex] || TUTORIAL_TRAINER_IMGS[0];
+  tutorialTitle.textContent = step.title;
+  tutorialBody.textContent = step.body;
+
+  tutorialDots.forEach((dot, idx) => {
+    dot.classList.toggle('active', idx === tutorialStepIndex);
+  });
+
+  tutorialPrevBtn.textContent = t('tutorialPrev');
+  tutorialPrevBtn.classList.toggle('hidden', tutorialStepIndex === 0);
+  tutorialNextBtn.textContent =
+    tutorialStepIndex === steps.length - 1 ? t('tutorialStart') : t('tutorialNext');
+}
+
+function openTutorialModal() {
+  tutorialStepIndex = 0;
+  renderTutorialStep();
+  tutorialModal.classList.remove('hidden');
+}
+
+function closeTutorialModal() {
+  tutorialModal.classList.add('hidden');
+  try {
+    localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+tutorialCloseBtn?.addEventListener('click', closeTutorialModal);
+tutorialModal?.addEventListener('click', (e) => {
+  if (e.target === tutorialModal) closeTutorialModal();
+});
+tutorialPrevBtn?.addEventListener('click', () => {
+  if (tutorialStepIndex > 0) {
+    tutorialStepIndex -= 1;
+    renderTutorialStep();
+  }
+});
+tutorialNextBtn?.addEventListener('click', () => {
+  const steps = t('tutorialSteps');
+  if (tutorialStepIndex < steps.length - 1) {
+    tutorialStepIndex += 1;
+    renderTutorialStep();
+  } else {
+    closeTutorialModal();
+  }
+});
+openTutorialBtn?.addEventListener('click', () => {
+  closeSettingsModal();
+  openTutorialModal();
+});
+
+// Keep Tutorial replay button & modal localized when language changes
+el.langToggleBtn.addEventListener('click', () => {
+  if (openTutorialBtn) openTutorialBtn.textContent = t('viewTutorial');
+  if (tutorialModal && !tutorialModal.classList.contains('hidden')) {
+    renderTutorialStep();
+  }
 });
 
 // ---------- Init ----------
@@ -1191,6 +1298,16 @@ try {
   setTrainer('iron');
 }
 applyLanguage();
+if (openTutorialBtn) openTutorialBtn.textContent = t('viewTutorial');
+if (appVersionLabel) appVersionLabel.textContent = `VERSION v${APP_VERSION}`;
+
+try {
+  if (!localStorage.getItem(TUTORIAL_DONE_KEY)) {
+    openTutorialModal();
+  }
+} catch {
+  // Ignore storage errors
+}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

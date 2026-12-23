@@ -33,6 +33,27 @@ const DICT = {
     stampGoal: (target) => `目標 ${target}回 達成`,
     recalibrated: '基準をリセット！腕を伸ばしてキープ！',
     manualNote: 'ナイスチャレンジ！',
+    viewTutorial: 'チュートリアルを見る',
+    tutorialNext: '次へ',
+    tutorialPrev: '戻る',
+    tutorialStart: 'スタート！',
+    tutorialSteps: [
+      {
+        badge: 'STEP 1 / 3',
+        title: 'スマホを顔の下の床に置こう',
+        body: '腕立て伏せの姿勢で、フロントカメラが顔に向くように床へ平置きします。開始すると画面の周りが白く光って顔を明るく照らします！',
+      },
+      {
+        badge: 'STEP 2 / 3',
+        title: '顔枠の変化で自動カウント！',
+        body: '下がって顔がスマホに近づくと自動で検知してカウント！お気に入りのマッチョトレーナーが声と吹き出しで応援してくれます。（手で持って動かすと怒られます！）',
+      },
+      {
+        badge: 'STEP 3 / 3',
+        title: '目標達成で自動撮影＆記録！',
+        body: '目標回数に到達した瞬間、頑張っている顔を自動撮影！カレンダーに写真付きで残り、SNSシェアもできます。',
+      },
+    ],
     helpTitle: '腕立て伏せガイド',
     helpSteps: [
       {
@@ -91,6 +112,27 @@ const DICT = {
     stampGoal: (target) => `GOAL ${target} REPS CLEAR`,
     recalibrated: 'CALIBRATION RESET! HOLD UP POSITION!',
     manualNote: 'NICE CHALLENGE!',
+    viewTutorial: 'VIEW TUTORIAL',
+    tutorialNext: 'NEXT',
+    tutorialPrev: 'BACK',
+    tutorialStart: "LET'S GO!",
+    tutorialSteps: [
+      {
+        badge: 'STEP 1 / 3',
+        title: 'Place Phone Flat on the Floor',
+        body: 'Put your phone under your face with the front camera facing up. The screen border glows white to keep your face well-lit!',
+      },
+      {
+        badge: 'STEP 2 / 3',
+        title: 'Auto-Count via Face Size!',
+        body: 'Lower your body to enlarge the face box and push back up to count. Your muscular trainer cheers you on—and calls you out if you pick up the phone!',
+      },
+      {
+        badge: 'STEP 3 / 3',
+        title: 'Auto-Snap & Save to Calendar!',
+        body: 'Hit your target reps to automatically snap your victory face, log it on your calendar, and share it on SNS!',
+      },
+    ],
     helpTitle: 'PUSH-UP GUIDE',
     helpSteps: [
       {

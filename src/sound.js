@@ -87,17 +87,56 @@ class SoundEngine {
     });
   }
 
-  speak(text, lang = 'ja') {
+  _pickVoice(langCode, preferFemale) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const prefix = langCode.slice(0, 2).toLowerCase();
+    const matching = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+    if (matching.length === 0) return null;
+
+    const femaleHints = /female|woman|kyoko|o-ren|haruka|nanami|samantha|victoria|karen|zira|google.*female/i;
+    const maleHints = /male|man|otoya|ichiro|keita|alex|daniel|fred|david|google.*male/i;
+
+    const preferred = matching.find((v) =>
+      preferFemale ? femaleHints.test(v.name) : maleHints.test(v.name)
+    );
+    return preferred || matching[0];
+  }
+
+  speak(text, lang = 'ja', trainerId = 'iron') {
     if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = lang === 'en' ? 'en-US' : 'ja-JP';
-      utter.rate = 1.12;
-      utter.pitch = 1.05;
+      const langCode = lang === 'en' ? 'en-US' : 'ja-JP';
+      utter.lang = langCode;
+
+      // Distinct voice profiles per muscular trainer
+      const profiles = {
+        iron: { rate: 1.15, pitch: 1.0, female: false },
+        thunder: { rate: 1.04, pitch: 0.72, female: false },
+        titan: { rate: 1.18, pitch: 1.38, female: true },
+      };
+      const profile = profiles[trainerId] || profiles.iron;
+      utter.rate = profile.rate;
+      utter.pitch = profile.pitch;
+
+      const voice = this._pickVoice(langCode, profile.female);
+      if (voice) utter.voice = voice;
+
       window.speechSynthesis.speak(utter);
     } catch {
       // Ignore speech synthesis errors on restricted devices
+    }
+  }
+
+  stopSpeech() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
     }
   }
 }
