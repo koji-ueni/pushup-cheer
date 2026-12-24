@@ -135,7 +135,8 @@ class SoundEngine {
   playVoiceClip(trainerId, lang, clipName, fallbackText = '') {
     if (!this.enabled || typeof Audio === 'undefined') return;
     this.stopSpeech();
-    const safeTrainer = ['iron', 'thunder', 'titan'].includes(trainerId) ? trainerId : 'iron';
+    const valid = ['iron', 'thunder', 'titan', 'kong', 'zen', 'valkyrie'];
+    const safeTrainer = valid.includes(trainerId) ? trainerId : 'iron';
     const safeLang = lang === 'en' ? 'en' : 'ja';
     const src = `/voices/${safeTrainer}/${safeLang}/${clipName}.mp3`;
 
@@ -272,6 +273,90 @@ const TRAINER_LINES = {
       ],
     },
   },
+  kong: {
+    ja: {
+      goal: '野獣覚醒！最強のパワーだウホッ！',
+      last1: 'ラスト1回！大地を揺らすパワーを見せろ！',
+      last2: 'あと2回！サイバー筋出力MAXだ！',
+      last3: 'あと3回！野生の力を解き放て！',
+      half: '半分突破！システム絶好調だ！',
+      pool: [
+        'ウホッ！凄まじいパワーだ！',
+        '出力上昇中！もっとブーストしろ！',
+        '野獣モード全開だ！止まるな！',
+        '鋼の筋肉だ！最高だぜ！',
+      ],
+    },
+    en: {
+      goal: 'BEAST MODE UNLOCKED! MAXIMUM POWER!',
+      last1: 'FINAL REP! SHAKE THE EARTH!',
+      last2: '2 MORE! CYBER MUSCLES AT MAX!',
+      last3: '3 TO GO! UNLEASH THE BEAST!',
+      half: 'HALFWAY! ALL SYSTEMS OVERCHARGED!',
+      pool: [
+        'ROAR! MASSIVE POWER OUTPUT!',
+        'BOOSTING! KEEP THAT FORCE UP!',
+        'FULL BEAST MODE! DO NOT STOP!',
+        'STEEL MUSCLES! INCREDIBLE!',
+      ],
+    },
+  },
+  zen: {
+    ja: {
+      goal: '見事じゃ！心技体、極まれり！',
+      last1: '最後の一押しじゃ！無心で上げよ！',
+      last2: 'あと二回！呼吸を整えよ！',
+      last3: 'あと三回！己に打ち勝つのじゃ！',
+      half: '半ばを越えたな。静かなる力じゃ。',
+      pool: [
+        'よい構えじゃ。気が満ちておる。',
+        '焦るな。一押ごとに強くなる。',
+        '見事な呼吸じゃ。そのまま続けよ。',
+        '鍛錬は裏切らぬ。精進せよ。',
+      ],
+    },
+    en: {
+      goal: 'MAGNIFICENT! MIND AND BODY ARE ONE!',
+      last1: 'THE FINAL PUSH! RISE WITH PURE FOCUS!',
+      last2: '2 MORE! STEADY YOUR BREATH!',
+      last3: '3 TO GO! CONQUER YOURSELF!',
+      half: 'HALFWAY. FEEL THE CALM STRENGTH.',
+      pool: [
+        'EXCELLENT FORM. YOUR SPIRIT IS STRONG.',
+        'STAY CALM. EVERY REP FORGES YOU.',
+        'STEADY BREATHING. CONTINUE THE PATH.',
+        'DISCIPLINE NEVER BETRAYS. WELL DONE.',
+      ],
+    },
+  },
+  valkyrie: {
+    ja: {
+      goal: '銀河最強！あなたの勝利よ！',
+      last1: 'ラスト1回！星のように輝いて！',
+      last2: 'あと2回！栄光は目の前よ！',
+      last3: 'あと3回！宇宙一のパワーを見せて！',
+      half: '折り返しね！圧倒的な力よ！',
+      pool: [
+        '銀河級のフォームよ！素晴らしい！',
+        'その力、誰にも止められないわ！',
+        '誇り高く押し上げて！最高よ！',
+        '光速の成長ね！そのまま突き進んで！',
+      ],
+    },
+    en: {
+      goal: 'GALACTIC VICTORY! YOU ARE UNSTOPPABLE!',
+      last1: 'FINAL REP! SHINE LIKE A SUPERNOVA!',
+      last2: '2 MORE! GLORY IS RIGHT AHEAD!',
+      last3: '3 TO GO! SHOW COSMIC POWER!',
+      half: 'HALFWAY! TRULY UNMATCHED STRENGTH!',
+      pool: [
+        'COSMIC FORM! ABSOLUTELY STUNNING!',
+        'NOTHING CAN STOP YOUR POWER!',
+        'PUSH WITH PRIDE! YOU ARE AMAZING!',
+        'LIGHT-SPEED PROGRESS! KEEP SOARING!',
+      ],
+    },
+  },
 };
 
 export function getCheerMessage(count, target, lang = 'ja', trainerId = 'iron') {
@@ -317,6 +402,36 @@ const TRAINER_PROMPTS = {
     en: {
       prep: 'GET READY IN FRONT OF THE CAMERA!',
       cheat: 'PUT THE PHONE DOWN! NO CHEATING!',
+    },
+  },
+  kong: {
+    ja: {
+      prep: 'ターゲット未検出！顔を映せウホッ！',
+      cheat: '警告！スマホを床に固定しろ！',
+    },
+    en: {
+      prep: 'TARGET NOT FOUND! SHOW YOUR FACE!',
+      cheat: 'WARNING! PLACE PHONE FLAT ON FLOOR!',
+    },
+  },
+  zen: {
+    ja: {
+      prep: '顔を映し、心を整えて構えよ。',
+      cheat: '己を欺くな。スマホを床に置くのじゃ。',
+    },
+    en: {
+      prep: 'CENTER YOUR FACE AND BEGIN.',
+      cheat: 'DO NOT DECEIVE YOURSELF. PLACE THE PHONE DOWN.',
+    },
+  },
+  valkyrie: {
+    ja: {
+      prep: 'カメラの前に構えて！戦いの始まりよ！',
+      cheat: 'ズルは誇りに反するわ！スマホを床に置いて！',
+    },
+    en: {
+      prep: 'TAKE YOUR STANCE IN FRONT OF THE CAMERA!',
+      cheat: 'NO CHEATING! PLACE YOUR PHONE ON THE FLOOR!',
     },
   },
 };

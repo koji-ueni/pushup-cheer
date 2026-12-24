@@ -357,6 +357,30 @@
               <img src="/trainers/titan.jpg" alt="LADY TITAN" />
               <span>LADY TITAN</span>
             </button>
+            <button class="trainer-card locked" type="button" data-trainer="kong">
+              <div class="trainer-thumb-wrap">
+                <img src="/trainers/kong-smile.jpg" alt="CYBER KONG" />
+                <span class="lock-overlay">🔒</span>
+              </div>
+              <span>CYBER KONG</span>
+              <small class="unlock-hint" data-unlock-hint="kong">Total 50 reps</small>
+            </button>
+            <button class="trainer-card locked" type="button" data-trainer="zen">
+              <div class="trainer-thumb-wrap">
+                <img src="/trainers/zen-smile.jpg" alt="MASTER ZEN" />
+                <span class="lock-overlay">🔒</span>
+              </div>
+              <span>MASTER ZEN</span>
+              <small class="unlock-hint" data-unlock-hint="zen">3-day streak</small>
+            </button>
+            <button class="trainer-card locked" type="button" data-trainer="valkyrie">
+              <div class="trainer-thumb-wrap">
+                <img src="/trainers/valkyrie-smile.jpg" alt="GALAXY VALKYRIE" />
+                <span class="lock-overlay">🔒</span>
+              </div>
+              <span>VALKYRIE</span>
+              <small class="unlock-hint" data-unlock-hint="valkyrie">30+ in 1 set</small>
+            </button>
           </div>
         </div>
 
@@ -367,7 +391,7 @@
           <button id="settings-done-btn" class="btn btn-primary btn-lg" type="button" style="width: 100%;">
             OK!
           </button>
-          <p id="app-version-label" class="app-version-label">VERSION v1.1.0</p>
+          <p id="app-version-label" class="app-version-label">VERSION v1.3.0</p>
         </div>
       </div>
     </div>
@@ -399,6 +423,15 @@
         <div class="achieve-badge">MISSION CLEAR!!</div>
         <h2 id="achieve-title" class="achieve-title">目標達成！</h2>
         <p id="achieve-subtitle" class="achieve-subtitle">10 REPS COMPLETED</p>
+
+        <!-- New Trainer Unlocked Banner (shown only on achievement unlock) -->
+        <div id="unlock-banner" class="unlock-banner hidden">
+          <img id="unlock-trainer-img" class="unlock-trainer-img" src="/trainers/kong-smile.jpg" alt="Unlocked Trainer" />
+          <div class="unlock-banner-text">
+            <span class="unlock-kicker">NEW TRAINER UNLOCKED!!</span>
+            <strong id="unlock-trainer-name">CYBER KONG</strong>
+          </div>
+        </div>
 
         <div class="achieve-trainer-row">
           <img id="achieve-trainer-img" class="achieve-trainer-img" src="/trainers/iron-smile.jpg" alt="Smiling trainer" />

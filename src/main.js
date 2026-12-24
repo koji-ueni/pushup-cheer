@@ -44,6 +44,8 @@ const state = {
   unstableUntil: 0,
   noFaceSince: 0,
   currentPromptType: null, // 'prep' | 'cheat' | null
+  candidPhotoUrl: null,
+  candidTimerId: null,
 };
 
 // ---------- DOM ----------
@@ -182,6 +184,15 @@ const tracker = new PushupFaceTracker({
   downRatio: state.downRatio,
   onDown: () => {
     sound.playDownBeep();
+    // On the final rep's DOWN phase, 60% chance to snap candidly right at peak strain
+    if (
+      state.target >= 1 &&
+      state.count === state.target - 1 &&
+      !state.candidPhotoUrl &&
+      Math.random() < 0.6
+    ) {
+      captureCandidSilently();
+    }
   },
   onRep: () => {
     handleRepIncrement();
@@ -190,6 +201,35 @@ const tracker = new PushupFaceTracker({
     updateLiveStatus(phase, ratio, hasFace);
   },
 });
+
+function clearCandidCapture() {
+  if (state.candidTimerId) {
+    clearTimeout(state.candidTimerId);
+    state.candidTimerId = null;
+  }
+  state.candidPhotoUrl = null;
+}
+
+function captureCandidSilently() {
+  if (state.candidPhotoUrl || state.mode === 'idle') return;
+  if (state.candidTimerId) {
+    clearTimeout(state.candidTimerId);
+    state.candidTimerId = null;
+  }
+  state.candidPhotoUrl = capturePhotoWithStamp(state.target, state.target);
+}
+
+function scheduleRandomCandidCapture() {
+  clearCandidCapture();
+  // Random delay between 250ms and 2200ms after reaching target - 1
+  const delayMs = 250 + Math.floor(Math.random() * 1950);
+  state.candidTimerId = setTimeout(() => {
+    state.candidTimerId = null;
+    if (state.mode !== 'idle' && !state.goalReachedInSet && !state.candidPhotoUrl) {
+      captureCandidSilently();
+    }
+  }, delayMs);
+}
 
 function shouldShowCheer(count, target) {
   if (count === target) return true;
@@ -221,6 +261,11 @@ function handleRepIncrement() {
       showCheer(msg, 2200);
     }
     sound.playRepVoice(state.count, state.target, lang, state.trainerId, msg);
+
+    // Entering the window [target - 1 .. target]: schedule random candid snap!
+    if (state.count === state.target - 1) {
+      scheduleRandomCandidCapture();
+    }
   }
 }
 
@@ -696,7 +741,8 @@ async function captureAndSaveAchievement(cheerNote = '') {
   setTimeout(() => el.flashOverlay.classList.remove('flash'), 120);
 
   const reps = Math.max(1, state.count);
-  const photoDataUrl = capturePhotoWithStamp(reps, state.target);
+  const photoDataUrl = state.candidPhotoUrl || capturePhotoWithStamp(reps, state.target);
+  clearCandidCapture();
 
   await saveWorkoutRecord({
     reps,
@@ -706,6 +752,22 @@ async function captureAndSaveAchievement(cheerNote = '') {
   });
 
   await refreshRecordsAndUI();
+
+  // Check achievements & newly unlocked trainers
+  const newlyUnlocked = evaluateAndUnlockAchievements(state.records, reps);
+  const unlockBanner = document.getElementById('unlock-banner');
+  const unlockImg = document.getElementById('unlock-trainer-img');
+  const unlockName = document.getElementById('unlock-trainer-name');
+  if (unlockBanner) {
+    if (newlyUnlocked.length > 0) {
+      const firstId = newlyUnlocked[0];
+      if (unlockImg) unlockImg.src = TRAINER_SMILE_AVATARS[firstId];
+      if (unlockName) unlockName.textContent = TRAINER_META[firstId].name;
+      unlockBanner.classList.remove('hidden');
+    } else {
+      unlockBanner.classList.add('hidden');
+    }
+  }
 
   // Show achievement modal with smiling trainer
   el.achieveTitle.textContent =
@@ -1146,18 +1208,121 @@ function bindEvents() {
 }
 
 const TRAINER_STORAGE_KEY = 'pushup_cheer_trainer';
+const UNLOCKED_STORAGE_KEY = 'pushup_cheer_unlocked_trainers';
+const DEFAULT_UNLOCKED = ['iron', 'thunder', 'titan'];
+
 const TRAINER_AVATARS = {
   iron: '/trainers/iron.png',
   thunder: '/trainers/thunder.png',
   titan: '/trainers/titan.png',
+  kong: '/trainers/kong.png',
+  zen: '/trainers/zen.png',
+  valkyrie: '/trainers/valkyrie.png',
 };
 const TRAINER_SMILE_AVATARS = {
   iron: '/trainers/iron-smile.jpg',
   thunder: '/trainers/thunder-smile.jpg',
   titan: '/trainers/titan-smile.jpg',
+  kong: '/trainers/kong-smile.jpg',
+  zen: '/trainers/zen-smile.jpg',
+  valkyrie: '/trainers/valkyrie-smile.jpg',
+};
+const TRAINER_META = {
+  iron: { name: 'CAPTAIN IRON' },
+  thunder: { name: 'SGT. THUNDER' },
+  titan: { name: 'LADY TITAN' },
+  kong: {
+    name: 'CYBER KONG',
+    hintJa: '累計50回',
+    hintEn: 'Total 50 reps',
+    check: (totalReps) => totalReps >= 50,
+  },
+  zen: {
+    name: 'MASTER ZEN',
+    hintJa: '3日連続',
+    hintEn: '3-day streak',
+    check: (_totalReps, streak) => streak >= 3,
+  },
+  valkyrie: {
+    name: 'GALAXY VALKYRIE',
+    hintJa: '1セット30回',
+    hintEn: '30+ in 1 set',
+    check: (_totalReps, _streak, maxSetReps) => maxSetReps >= 30,
+  },
 };
 
+function getUnlockedTrainers() {
+  try {
+    const raw = localStorage.getItem(UNLOCKED_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return new Set([...DEFAULT_UNLOCKED, ...parsed]);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return new Set(DEFAULT_UNLOCKED);
+}
+
+function saveUnlockedTrainers(set) {
+  try {
+    localStorage.setItem(UNLOCKED_STORAGE_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function evaluateAndUnlockAchievements(records, currentSetReps = 0) {
+  const unlocked = getUnlockedTrainers();
+  const newlyUnlocked = [];
+
+  const totalReps = records.reduce((sum, r) => sum + r.reps, 0);
+  const maxSetReps = Math.max(currentSetReps, ...records.map((r) => r.reps), 0);
+  const stats = computeStats(records, state.calYear, state.calMonth);
+
+  for (const id of ['kong', 'zen', 'valkyrie']) {
+    if (!unlocked.has(id) && TRAINER_META[id].check(totalReps, stats.streak, maxSetReps)) {
+      unlocked.add(id);
+      newlyUnlocked.push(id);
+    }
+  }
+
+  if (newlyUnlocked.length > 0) {
+    saveUnlockedTrainers(unlocked);
+  }
+  updateTrainerLockUI(unlocked);
+  return newlyUnlocked;
+}
+
+function updateTrainerLockUI(unlocked = getUnlockedTrainers()) {
+  const isEn = getLang() === 'en';
+  el.trainerCards.forEach((card) => {
+    const id = card.dataset.trainer;
+    const isLocked = !unlocked.has(id);
+    card.classList.toggle('locked', isLocked);
+    const hintEl = card.querySelector('.unlock-hint');
+    if (hintEl && TRAINER_META[id]) {
+      hintEl.textContent = isEn ? TRAINER_META[id].hintEn : TRAINER_META[id].hintJa;
+    }
+  });
+}
+
 function setTrainer(id) {
+  const unlocked = getUnlockedTrainers();
+  if (!unlocked.has(id)) {
+    const meta = TRAINER_META[id];
+    const isEn = getLang() === 'en';
+    const cond = isEn ? meta?.hintEn : meta?.hintJa;
+    alert(
+      isEn
+        ? `🔒 Locked! Unlock ${meta?.name} by achieving: ${cond}`
+        : `🔒 未解除です！実績「${cond}」を達成すると ${meta?.name} が解放されます！`
+    );
+    return;
+  }
+
   const validId = TRAINER_AVATARS[id] ? id : 'iron';
   state.trainerId = validId;
   if (el.trainerAvatarImg) {
@@ -1190,6 +1355,11 @@ function setTrainer(id) {
 
 el.trainerCards.forEach((card) => {
   card.addEventListener('click', () => setTrainer(card.dataset.trainer));
+});
+
+// Keep unlock hints localized when language toggles
+el.langToggleBtn.addEventListener('click', () => {
+  updateTrainerLockUI();
 });
 
 // ---------- Tutorial Modal (First-run + Settings replay) ----------
@@ -1288,6 +1458,7 @@ try {
   setTrainer('iron');
 }
 applyLanguage();
+updateTrainerLockUI();
 if (openTutorialBtn) openTutorialBtn.textContent = t('viewTutorial');
 if (appVersionLabel) appVersionLabel.textContent = `VERSION v${APP_VERSION}`;
 

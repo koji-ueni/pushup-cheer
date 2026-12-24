@@ -1559,3 +1559,85 @@ input {
 .tutorial-nav-btns .btn {
   flex: 1;
 }
+
+/* Locked Trainer Cards & Unlock Banner */
+.trainer-thumb-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.trainer-card.locked {
+  opacity: 0.72;
+  background: #e4e4e7;
+}
+
+.trainer-card.locked img {
+  filter: grayscale(100%) brightness(0.45);
+}
+
+.lock-overlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  font-size: 22px;
+}
+
+.trainer-card.locked .lock-overlay {
+  display: grid;
+}
+
+.unlock-hint {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--red);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.trainer-card:not(.locked) .unlock-hint {
+  display: none;
+}
+
+.unlock-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #ffd60a 0%, #ff9f0a 100%);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--red);
+  text-align: left;
+}
+
+.unlock-trainer-img {
+  width: 54px;
+  height: 54px;
+  border: 2.5px solid var(--ink);
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.unlock-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.unlock-kicker {
+  font-family: var(--font-comic);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--red);
+}
+
+.unlock-banner-text strong {
+  font-family: var(--font-comic);
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  line-height: 1;
+}
