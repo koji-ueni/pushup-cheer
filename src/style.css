@@ -180,6 +180,10 @@ input {
   -webkit-overflow-scrolling: touch;
 }
 
+.view-scroll > * {
+  flex-shrink: 0;
+}
+
 /* Camera Card: fills available height */
 .camera-card {
   flex: 1;
