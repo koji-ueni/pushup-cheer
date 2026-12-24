@@ -155,7 +155,7 @@ const DICT = {
   },
 };
 
-let currentLang = 'ja';
+let currentLang = 'en';
 try {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved === 'en' || saved === 'ja') currentLang = saved;
